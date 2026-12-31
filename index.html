@@ -1,0 +1,1438 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="day">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>EarLoop: Slow Down and Loop Songs to Learn Guitar by Ear</title>
+<meta name="description" content="Slow a song down without changing its pitch, loop the part you are learning, and bring the guitar forward. Runs in your browser. Your music never leaves your device.">
+<meta name="theme-color" content="#e8e8eb">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23dfdfe4'/%3E%3Cpath d='M6 14v4M11 9v14M16 5v22M21 10v12M26 14v4' stroke='%231d1d20' stroke-width='2.6' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,400..700&display=swap">
+<script>
+  // Set the theme before the first paint so the page does not flash.
+  (function () {
+    var t = null;
+    try { t = localStorage.getItem('earloop-theme'); } catch (e) {}
+    if (t !== 'day' && t !== 'night') t = matchMedia('(prefers-color-scheme: dark)').matches ? 'night' : 'day';
+    document.documentElement.dataset.theme = t;
+  })();
+</script>
+<style>
+:root {
+  color-scheme: light;
+  --bg: #e8e8eb;
+  --panel: #ebebee;
+  --well: #dfdfe4;
+  --ink: #1d1d20;
+  --muted: #57575f;
+  --line: #a3a3ad;
+  --solid: #1d1d20;
+  --on-solid: #f6f6f8;
+  --main: #cdcdd5;
+  --main-hover: #c3c3cc;
+  --accent: #b2322d;
+  --hi: rgba(255, 255, 255, .95);
+  --lo: rgba(140, 140, 156, .38);
+  --mark: rgba(255, 255, 255, .62);
+  --raised: -6px -6px 14px var(--hi), 7px 8px 18px var(--lo);
+  --raised-s: -3px -3px 7px var(--hi), 3px 4px 8px var(--lo);
+  --inset: inset 3px 3px 7px var(--lo), inset -3px -3px 7px var(--hi);
+  --sans: "Archivo", "Hiragino Sans", "Noto Sans JP", "Yu Gothic UI", "Meiryo", system-ui, sans-serif;
+}
+[data-theme="night"] {
+  color-scheme: dark;
+  --bg: #232326;
+  --panel: #27272a;
+  --well: #1d1d20;
+  --ink: #eeeef1;
+  --muted: #adadb6;
+  --line: #5e5e68;
+  --solid: #eeeef1;
+  --on-solid: #1d1d20;
+  --main: #3f3f46;
+  --main-hover: #4a4a52;
+  --accent: #f58a80;
+  --hi: rgba(255, 255, 255, .055);
+  --lo: rgba(0, 0, 0, .5);
+  --mark: rgba(255, 255, 255, .08);
+}
+* { box-sizing: border-box; margin: 0; }
+[hidden] { display: none !important; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  background: var(--bg); color: var(--ink);
+  font: 400 15px/1.55 var(--sans);
+  -webkit-tap-highlight-color: transparent;
+}
+.page {
+  max-width: 1480px; min-height: 100vh; min-height: 100dvh; margin: 0 auto;
+  padding: 20px 28px 36px;
+  display: flex; flex-direction: column; gap: 24px;
+}
+
+/* Header */
+header { display: flex; align-items: center; gap: 12px; }
+header button { flex: none; }
+h1 {
+  font-size: 18px; font-weight: 700; font-stretch: 125%; line-height: 1.3;
+  background: var(--panel); box-shadow: var(--raised-s);
+  height: 42px; border-radius: 21px; padding: 0 22px;
+  display: flex; align-items: center; margin-right: auto;
+}
+
+/* Buttons */
+button, .btn {
+  font: 600 14px var(--sans); color: var(--ink);
+  height: 42px; padding: 0 18px; border: 0; border-radius: 21px;
+  background: var(--panel); box-shadow: var(--raised-s);
+  cursor: pointer; white-space: nowrap; touch-action: manipulation;
+  user-select: none; -webkit-user-select: none;
+}
+button:active:not(:disabled), button[aria-pressed="true"] { background: var(--well); box-shadow: var(--inset); }
+button[aria-pressed="true"] { font-weight: 700; }
+button:disabled { color: var(--muted); opacity: .55; cursor: default; box-shadow: none; background: var(--well); }
+button.main {
+  height: 56px; border-radius: 28px; padding: 0 30px;
+  font-size: 17px; font-weight: 700; font-stretch: 112%; background: var(--main);
+}
+button.main:active:not(:disabled) { background: var(--main); box-shadow: var(--inset); }
+button.main:disabled { background: var(--well); }
+button.step svg { display: block; margin: auto; }
+button.step { width: 42px; padding: 0; font-size: 19px; font-weight: 600; line-height: 1; flex: none; }
+@media (hover: hover) {
+  button:hover:not(:disabled):not(.main) { color: var(--accent); }
+  button.main:hover:not(:disabled) { background: var(--main-hover); }
+  .seg label:hover { color: var(--accent); }
+}
+:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
+.vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* Segmented switch */
+.seg { display: flex; background: var(--well); box-shadow: var(--inset); border-radius: 23px; padding: 4px; }
+.seg label {
+  flex: 1; position: relative; display: flex; align-items: center; justify-content: center;
+  height: 38px; padding: 0 16px; border-radius: 19px;
+  font-size: 14px; font-weight: 600; color: var(--muted); cursor: pointer; white-space: nowrap;
+  user-select: none; -webkit-user-select: none;
+}
+.seg input { position: absolute; opacity: 0; inset: 0; width: 100%; height: 100%; margin: 0; cursor: inherit; }
+.seg label:has(:checked) { background: var(--panel); box-shadow: var(--raised-s); color: var(--ink); font-weight: 700; }
+.seg label:has(:focus-visible) { outline: 2px solid var(--ink); outline-offset: 2px; }
+.seg label:has(:disabled) { opacity: .5; cursor: default; color: var(--muted); }
+
+/* Panels */
+.panel { background: var(--panel); box-shadow: var(--raised); border-radius: 26px; padding: 24px; }
+h2 { font-size: 14px; font-weight: 600; color: var(--muted); }
+.note { font-size: 13px; color: var(--muted); }
+.keys { display: none; }
+@media (hover: hover) and (pointer: fine) { .keys { display: inline; } }
+.num { font-variant-numeric: tabular-nums; }
+
+/* Tape: song name, waveform, transport */
+.tape { display: flex; flex-direction: column; gap: 14px; }
+.songbar { display: flex; align-items: center; gap: 12px; min-height: 42px; }
+#songName {
+  font-size: 19px; font-weight: 700; font-stretch: 118%; line-height: 1.3;
+  color: var(--ink); min-width: 0; flex: 1;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+#clock { font-size: 15px; font-weight: 600; white-space: nowrap; }
+#clock span { color: var(--muted); font-weight: 400; }
+.wavebox { position: relative; display: flex; flex-direction: column; gap: 12px; }
+.well { background: var(--well); box-shadow: var(--inset); border-radius: 18px; }
+#mapWell { position: relative; height: 44px; flex: none; }
+/* Grows on tall screens. 795px is the height of everything else on the page. */
+#waveWell { position: relative; height: clamp(155px, (100vh - 795px) * .8, 403px); }
+canvas { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: 18px; display: block; touch-action: pan-y; }
+#wave { cursor: crosshair; }
+#wave.grab { cursor: ew-resize; }
+#map { cursor: pointer; }
+.empty {
+  position: absolute; inset: 0; padding: 12px 20px;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; text-align: center;
+}
+.empty p { max-width: 60ch; overflow-wrap: anywhere; text-wrap: balance; }
+.empty.over { outline: 2px solid var(--ink); outline-offset: -8px; border-radius: 18px; }
+.error { color: var(--accent); font-weight: 600; }
+.under { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; min-height: 42px; }
+.under .note { flex: 1 1 220px; }
+
+.transport { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 24px; }
+.point { display: flex; align-items: center; gap: 12px; }
+.point.b { justify-content: flex-end; }
+.point output { min-width: 74px; text-align: center; font-weight: 600; font-size: 15px; }
+.playgroup { display: flex; gap: 12px; align-items: center; }
+#play { width: 200px; }
+
+/* Practice and Sound */
+.lower { display: grid; grid-template-columns: 1.7fr 1fr; gap: 24px; }
+.lower .panel { padding-block: 20px; }
+.lower .stack { row-gap: 10px; }
+.boost h2 { white-space: nowrap; }
+#boostOut { font-weight: 600; min-width: 42px; text-align: right; }
+.practice { display: grid; grid-template-columns: 1.35fr 1fr; gap: 24px 48px; }
+.head { display: flex; justify-content: space-between; align-items: baseline; }
+.big { font-size: 24px; font-weight: 700; font-stretch: 125%; line-height: 1.2; }
+.row { display: flex; align-items: center; gap: 12px; }
+.stack { display: flex; flex-direction: column; gap: 12px; }
+.presets { display: flex; gap: 12px; }
+.presets button { flex: 1; padding: 0 6px; min-width: 0; }
+.row input[type="range"] { flex: 1; min-width: 0; }
+#pass { font-size: 13px; color: var(--muted); min-height: 20px; }
+#count {
+  width: 74px; height: 42px; text-align: center; color: var(--ink);
+  font: 600 16px var(--sans); font-variant-numeric: tabular-nums;
+  background: var(--well); box-shadow: var(--inset); border: 0; border-bottom: 1px solid var(--line); border-radius: 18px;
+  appearance: textfield; -moz-appearance: textfield;
+}
+#count::-webkit-inner-spin-button { appearance: none; -webkit-appearance: none; margin: 0; }
+#count:focus-visible { outline-offset: 1px; }
+#count:disabled { color: var(--muted); opacity: .55; }
+label.q { font-weight: 600; }
+
+/* Saved loops */
+.saved { display: flex; flex-direction: column; gap: 12px; }
+.savedbar { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.savedbar h2 { margin-right: auto; }
+#loops { display: flex; flex-wrap: wrap; gap: 12px; list-style: none; padding: 0; }
+#loops li { max-width: 100%; }
+#loops button { display: flex; align-items: center; gap: 9px; max-width: 100%; }
+#loops .name { overflow: hidden; text-overflow: ellipsis; }
+#loops .at { font-weight: 400; font-size: 13px; color: var(--muted); }
+
+/* Dialogs and toast */
+dialog {
+  margin: auto; border: 0; border-radius: 26px; padding: 28px 32px 32px; color: var(--ink); background: var(--panel);
+  box-shadow: 0 24px 70px rgba(0, 0, 0, .35); width: min(460px, calc(100vw - 32px)); max-height: calc(100dvh - 32px);
+}
+dialog::backdrop { background: rgba(29, 29, 32, .45); }
+dialog h2 { font-size: 19px; font-weight: 700; font-stretch: 118%; color: var(--ink); }
+#nameDialog form { display: flex; flex-direction: column; gap: 14px; }
+#nameInput {
+  width: 100%; padding: 11px 18px; font: 400 16px/1.6 var(--sans); color: var(--ink);
+  background: var(--well); box-shadow: var(--inset); border: 0; border-bottom: 1px solid var(--line); border-radius: 18px;
+}
+#nameInput:focus-visible { outline-offset: 1px; }
+.ideas { display: flex; flex-wrap: wrap; gap: 10px; }
+.actions { display: flex; gap: 12px; justify-content: flex-end; margin-top: 10px; }
+.actions #del { margin-right: auto; }
+.actions .go { background: var(--main); }
+#loadDialog p { margin-top: 12px; }
+#loadStatus { min-height: 20px; }
+#loadDialog .actions { flex-wrap: wrap; }
+#help { width: min(720px, calc(100vw - 32px)); padding: 0; overflow: hidden; }
+#help[open] { display: flex; flex-direction: column; }
+.helpbar { display: flex; align-items: center; gap: 12px; padding: 24px 32px 16px; }
+.helpbar h2 { margin-right: auto; }
+.helptext { overflow-y: auto; padding: 4px 32px 32px; overscroll-behavior: contain; }
+.helptext h3 { font-size: 15px; font-weight: 700; margin: 24px 0 6px; }
+.helptext h3:first-child { margin-top: 0; }
+.helptext ol, .helptext ul { padding-left: 22px; }
+.helptext li { margin: 5px 0; }
+.helptext:lang(ja) { line-height: 1.75; }
+#toast {
+  position: fixed; left: 50%; bottom: 28px; transform: translateX(-50%); z-index: 9;
+  display: flex; align-items: center; gap: 14px; width: max-content; max-width: calc(100vw - 32px);
+  background: var(--solid); color: var(--on-solid); border-radius: 21px; padding: 10px 20px; min-height: 42px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, .28); font-size: 14px;
+}
+#toast button { background: none; box-shadow: none; color: inherit; text-decoration: underline; text-underline-offset: 3px; padding: 0 4px; height: 24px; }
+#toast button:hover { color: inherit; }
+#toast :focus-visible { outline-color: var(--on-solid); }
+
+input[type="range"] {
+  appearance: none; -webkit-appearance: none; width: 100%; height: 42px; margin: 0;
+  background: transparent; cursor: pointer; border-radius: 21px; touch-action: pan-y;
+}
+input[type="range"]::-webkit-slider-runnable-track { height: 14px; border-radius: 7px; background: var(--well); box-shadow: var(--inset); }
+input[type="range"]::-moz-range-track { height: 14px; border-radius: 7px; background: var(--well); box-shadow: var(--inset); }
+input[type="range"]::-webkit-slider-thumb {
+  appearance: none; -webkit-appearance: none; width: 40px; height: 30px; margin-top: -8px; border-radius: 15px; border: 0;
+  background: linear-gradient(var(--ink), var(--ink)) center / 2px 12px no-repeat var(--main); box-shadow: var(--raised-s);
+}
+input[type="range"]::-moz-range-thumb {
+  width: 40px; height: 30px; border-radius: 15px; border: 0;
+  background: linear-gradient(var(--ink), var(--ink)) center / 2px 12px no-repeat var(--main); box-shadow: var(--raised-s);
+}
+input[type="range"]:focus-visible { outline-offset: 0; }
+
+@media (max-width: 1120px) {
+  #waveWell { height: clamp(155px, (100vh - 1024px) * .8, 403px); }
+  .lower { grid-template-columns: minmax(0, 1fr); }
+  .practice { gap: 24px 32px; }
+  .listen { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 32px; align-items: end; }
+  .listen .wide { grid-column: 1 / -1; }
+  .transport { grid-template-columns: 1fr 1fr; gap: 16px; }
+  .playgroup { grid-column: 1 / -1; grid-row: 1; justify-content: center; }
+}
+@media (max-width: 760px) {
+  .page { padding: 14px 16px calc(100px + env(safe-area-inset-bottom)); gap: 18px; }
+  h1 { font-size: 16px; padding: 0 16px; }
+  button, .btn { padding: 0 15px; }
+  .panel { padding: 18px; }
+  header .seg label { padding: 0 12px; }
+  header { gap: 10px; }
+  #helpText { display: none; }
+  #helpBtn { width: 42px; padding: 0; font-size: 17px; font-weight: 700; }
+  #helpBtn::before { content: "?"; }
+  .saved { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .savedbar { display: contents; }
+  .savedbar h2, #loops, #noLoops { grid-column: 1 / -1; }
+  .savedbar button { order: 1; }
+  dialog { padding: 22px 18px 24px; }
+  .helpbar { padding: 20px 18px 12px; }
+  .helptext { padding: 4px 18px 24px; }
+  #toast { bottom: calc(98px + env(safe-area-inset-bottom)); }
+  #fullText { display: none; }
+  #full { width: 42px; padding: 0; }
+  #full svg { display: block; margin: auto; }
+  .songbar { flex-wrap: wrap; }
+  #songName { flex: 1 1 100%; font-size: 17px; }
+  #clock { flex: 1; }
+  #waveWell { height: 171px; }
+  .keys { display: none; }
+  .under > button { flex: 1; }
+  .under .row { flex: 1 1 100%; justify-content: space-between; }
+  .under .note { flex: 1 1 100%; }
+  .under .row .note { flex: 1; text-align: center; }
+  .transport { grid-template-columns: 1fr; gap: 12px; }
+  .point, .point.b { justify-content: space-between; }
+  .point .setp { flex: 1; order: -1; }
+  .playgroup {
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 5;
+    padding: 14px 16px calc(14px + env(safe-area-inset-bottom)); background: var(--bg);
+  }
+  #play { flex: 1; width: auto; }
+  .practice, .listen { grid-template-columns: minmax(0, 1fr); }
+  .listen .seg { display: grid; grid-template-columns: 1fr 1fr; }
+  .practice { gap: 30px; }
+}
+@media (max-width: 380px) {
+  header { gap: 8px; }
+  h1 { padding: 0 13px; font-size: 15px; }
+  header .seg label { padding: 0 9px; }
+}
+@media (max-width: 350px) {
+  header { gap: 6px; }
+  header .seg label { padding: 0 6px; }
+  .lower .row, .presets { gap: 8px; }
+  #count { width: 56px; }
+}
+@media (min-width: 761px) { #full svg { display: none; } }
+</style>
+</head>
+<body>
+<div class="page">
+  <header>
+    <h1>EarLoop</h1>
+    <div class="seg" role="radiogroup" aria-label="Color Mode">
+      <label><input type="radio" name="theme" value="day">Day</label>
+      <label><input type="radio" name="theme" value="night">Night</label>
+    </div>
+    <button id="helpBtn" type="button" aria-label="Help"><span id="helpText">Help</span></button>
+    <button id="full" type="button" aria-label="Full Screen">
+      <span id="fullText">Full Screen</span>
+      <svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 6.5V2h4.500M11.500 2H16v4.500M16 11.500V16h-4.500M6.500 16H2v-4.500"/></svg>
+    </button>
+  </header>
+
+  <main style="display:contents">
+    <section class="panel tape" aria-label="Song">
+      <div class="songbar">
+        <h2 id="songName">No Song Yet</h2>
+        <div id="clock" class="num" hidden></div>
+        <button id="change" type="button" hidden>Change Song</button>
+      </div>
+
+      <div class="wavebox">
+        <div class="well" id="mapWell"><canvas id="map" aria-hidden="true"></canvas></div>
+        <div class="well" id="waveWell">
+          <canvas id="wave" tabindex="-1" role="slider" aria-label="Song Position" aria-valuemin="0" aria-valuemax="0" aria-valuenow="0"></canvas>
+          <div class="empty" id="empty">
+            <button class="main" id="choose" type="button">Choose a Song</button>
+            <p id="emptyText" role="status">Pick an audio file, or drop one here. It stays on your device.</p>
+          </div>
+        </div>
+      </div>
+      <input type="file" id="file" class="vh" tabindex="-1" aria-label="Audio File" accept="audio/*,.mp3,.wav,.m4a,.aac,.flac,.ogg,.opus">
+
+      <div class="under">
+        <p class="note" id="hint">Drag across the waveform to choose the part to loop. Tap to move the playhead. <span class="keys">Keys: A and B set the loop, R restarts, Space plays.</span></p>
+        <button id="clear" type="button" disabled>Clear Loop</button>
+        <button id="zoomLoop" type="button" disabled>Zoom to Loop</button>
+        <div class="row" role="group" aria-label="Zoom">
+          <button id="zoomOut" class="step" type="button" aria-label="Zoom Out" disabled>−</button>
+          <span class="note" aria-hidden="true">Zoom</span>
+          <button id="zoomIn" class="step" type="button" aria-label="Zoom In" disabled>+</button>
+        </div>
+      </div>
+
+      <div class="transport">
+        <div class="point a" role="group" aria-label="Loop Start">
+          <button class="setp" id="setA" type="button" aria-keyshortcuts="A" title="Shortcut: A" disabled>Set A</button>
+          <button class="step" data-nudge="a,-1" type="button" aria-label="Move A Earlier" disabled><svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 9H3M8 4L3 9l5 5"/></svg></button>
+          <output id="outA" class="num">–</output>
+          <button class="step" data-nudge="a,1" type="button" aria-label="Move A Later" disabled><svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9h12M10 4l5 5-5 5"/></svg></button>
+        </div>
+        <div class="playgroup">
+          <button id="restart" type="button" aria-keyshortcuts="R" title="Shortcut: R" disabled>Restart</button>
+          <button id="play" class="main" type="button" disabled>Play</button>
+        </div>
+        <div class="point b" role="group" aria-label="Loop End">
+          <button class="step" data-nudge="b,-1" type="button" aria-label="Move B Earlier" disabled><svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 9H3M8 4L3 9l5 5"/></svg></button>
+          <output id="outB" class="num">–</output>
+          <button class="step" data-nudge="b,1" type="button" aria-label="Move B Later" disabled><svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9h12M10 4l5 5-5 5"/></svg></button>
+          <button class="setp" id="setB" type="button" aria-keyshortcuts="B" title="Shortcut: B" disabled>Set B</button>
+        </div>
+      </div>
+
+      <div class="saved" role="group" aria-labelledby="savedLabel">
+        <div class="savedbar">
+          <h2 id="savedLabel">Saved Loops</h2>
+          <button id="update" type="button" hidden>Update Range</button>
+          <button id="edit" type="button" hidden>Edit</button>
+          <button id="saveLoop" type="button" disabled>Save Loop</button>
+          <button id="saveJson" type="button" disabled>Save JSON</button>
+          <button id="loadJson" type="button" disabled>Load JSON</button>
+        </div>
+        <ul id="loops" hidden></ul>
+        <p class="note" id="noLoops"></p>
+      </div>
+      <input type="file" id="jsonFile" class="vh" tabindex="-1" aria-label="JSON File" accept=".json,application/json">
+    </section>
+
+    <div class="lower">
+      <section class="panel practice" aria-label="Practice">
+        <div class="stack">
+          <div class="head"><h2><label for="speed">Speed</label></h2><span class="note">Pitch stays the same</span></div>
+          <div class="big num" id="speedOut">100%</div>
+          <div class="row">
+            <button class="step" id="slower" type="button" aria-label="5% Slower">−</button>
+            <input type="range" id="speed" min="25" max="100" step="1" value="100">
+            <button class="step" id="faster" type="button" aria-label="5% Faster">+</button>
+          </div>
+          <div class="presets" role="group" aria-label="Speed Presets">
+            <button type="button" data-speed="25">25%</button>
+            <button type="button" data-speed="50">50%</button>
+            <button type="button" data-speed="75">75%</button>
+            <button type="button" data-speed="100">100%</button>
+          </div>
+        </div>
+        <div class="stack">
+          <div class="head"><h2><label for="count">Loop Count</label></h2></div>
+          <div class="big num" id="countOut">4 Times</div>
+          <div class="row">
+            <button class="step" id="fewer" type="button" aria-label="Fewer Loops">−</button>
+            <input type="number" id="count" min="1" max="99" value="4" inputmode="numeric">
+            <button class="step" id="more" type="button" aria-label="More Loops">+</button>
+            <button id="endless" type="button" aria-pressed="false">Endless</button>
+          </div>
+          <p id="pass" class="num" role="status"></p>
+        </div>
+      </section>
+
+      <section class="panel stack listen" aria-label="Guitar Focus">
+        <div class="row boost">
+          <h2><label for="boost">Guitar Boost</label></h2>
+          <input type="range" id="boost" min="0" max="100" step="5" value="0">
+          <span class="num" id="boostOut">Off</span>
+        </div>
+        <div class="stack">
+          <h2 id="listenLabel">Listen To</h2>
+          <div class="seg" role="radiogroup" aria-labelledby="listenLabel">
+            <label><input type="radio" name="side" value="mix" checked>Full Mix</label>
+            <label><input type="radio" name="side" value="cut">Cut Center</label>
+            <label><input type="radio" name="side" value="left">Left</label>
+            <label><input type="radio" name="side" value="right">Right</label>
+          </div>
+        </div>
+        <p class="note wide" id="sideNote"></p>
+      </section>
+    </div>
+  </main>
+</div>
+
+<dialog id="nameDialog" aria-labelledby="nameTitle">
+  <form id="nameForm" novalidate>
+    <h2 id="nameTitle">Save Loop</h2>
+    <p class="note num" id="nameRange"></p>
+    <label class="q" for="nameInput">What should this loop be called?</label>
+    <input id="nameInput" type="text" maxlength="40" autocomplete="off" aria-describedby="nameError">
+    <p class="error" id="nameError" role="alert" hidden>Enter a name.</p>
+    <div class="ideas" role="group" aria-label="Name Ideas" id="ideas"></div>
+    <div class="actions">
+      <button type="button" id="del">Delete</button>
+      <button type="button" id="nameCancel">Cancel</button>
+      <button type="submit" class="go">Save</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="loadDialog" aria-labelledby="loadTitle" aria-describedby="loadText">
+  <h2 id="loadTitle">Replace Your Saved Loops?</h2>
+  <p class="error" id="loadText"></p>
+  <p>To keep them, press Save JSON before you load another file.</p>
+  <p class="note" id="loadStatus" role="status"></p>
+  <div class="actions">
+    <button type="button" id="loadCancel">Cancel</button>
+    <button type="button" id="loadSave">Save JSON</button>
+    <button type="button" id="loadGo" class="go">Load JSON</button>
+  </div>
+</dialog>
+
+<dialog id="help" aria-labelledby="helpTitle">
+  <div class="helpbar">
+    <h2 id="helpTitle">Help</h2>
+    <button type="button" id="helpLang" lang="ja">JPN</button>
+    <button type="button" id="helpClose">Close</button>
+  </div>
+  <div class="helptext" id="helpEn" lang="en" tabindex="0">
+    <h3>Start</h3>
+    <ol>
+      <li>Press <b>Choose a Song</b> and pick an audio file, such as an MP3, WAV or M4A. Your song is never uploaded.</li>
+      <li>Drag across the waveform to choose the part to learn. <b>A</b> is the start and <b>B</b> is the end.</li>
+      <li>Choose a <b>Speed</b>, then press <b>Play</b>. The pitch stays the same.</li>
+    </ol>
+    <h3>Set the Loop Exactly</h3>
+    <ul>
+      <li>While the song plays, press <b>Set A</b> where the part starts and <b>Set B</b> where it ends. On a computer, you can press the <b>A</b> and <b>B</b> keys instead.</li>
+      <li>Drag the letter A or B on the waveform, or press the <b>←</b> and <b>→</b> buttons beside its time to move it by 0.05 seconds.</li>
+      <li><b>Zoom to Loop</b> shows the loop larger. The narrow strip above always shows the whole song.</li>
+    </ul>
+    <h3>Keyboard Shortcuts</h3>
+    <ul>
+      <li><b>Space</b> plays and pauses.</li>
+      <li><b>A</b> sets the start of the loop, and <b>B</b> sets the end.</li>
+      <li><b>R</b> restarts from A, or from the beginning of the song if there is no loop.</li>
+    </ul>
+    <h3>Loop Count</h3>
+    <p>Choose how many times the loop plays, from 1 to 99. Press <b>Endless</b> to repeat until you press Pause.</p>
+    <h3>Saved Loops</h3>
+    <ul>
+      <li>Press <b>Save Loop</b> and give the part a name, such as Intro or Solo.</li>
+      <li>Press a saved name to jump to that loop.</li>
+      <li>To change the range, select the loop, move A or B, then press <b>Update Range</b>.</li>
+      <li>To rename or delete it, select it and press <b>Edit</b>.</li>
+      <li>Saved loops stay in this browser and return when you open the same song.</li>
+    </ul>
+    <h3>Save JSON and Load JSON</h3>
+    <p><b>Save JSON</b> makes a small file with your saved loops, speed, loop count and guitar settings. In Chrome and Edge on a computer, you choose the folder and file name. Other browsers use their own download folder. Use the file as a backup or to move to another device. The song itself is not inside, so open the same song first, then press <b>Load JSON</b>. Loading replaces your saved loops, so EarLoop asks first and lets you save them.</p>
+    <h3>Hear the Guitar Better</h3>
+    <ul>
+      <li><b>Guitar Boost</b> turns up the range where guitars sit.</li>
+      <li><b>Left</b> and <b>Right</b> play one side of the recording. Many songs have a guitar on one side.</li>
+      <li><b>Cut Center</b> turns down the middle, usually vocals and bass.</li>
+    </ul>
+    <h3>If Something Goes Wrong</h3>
+    <ul>
+      <li>If a song does not open, convert it to MP3 or WAV and try again.</li>
+      <li>If there is no sound, check the volume, then press Pause and Play.</li>
+          </ul>
+  </div>
+  <div class="helptext" id="helpJa" lang="ja" tabindex="0" hidden>
+    <h3>はじめに</h3>
+    <ol>
+      <li><b>Choose a Song</b> を押して、MP3、WAV、M4A などの音声ファイルを選びます。曲が外部に送られることはありません。</li>
+      <li>波形を横になぞって、練習したい範囲を選びます。<b>A</b> が始まり、<b>B</b> が終わりです。</li>
+      <li><b>Speed</b> で速さを選び、<b>Play</b> を押します。音の高さは変わりません。</li>
+    </ol>
+    <h3>範囲を細かく決める</h3>
+    <ul>
+      <li>再生中に、始めたい所で <b>Set A</b>、終わりたい所で <b>Set B</b> を押します。パソコンでは、キーボードの <b>A</b> と <b>B</b> でも打てます。</li>
+      <li>波形の A と B の文字は、左右に動かせます。時間の横の <b>←</b> と <b>→</b> のボタンを押すと、0.05秒ずつ動きます。</li>
+      <li><b>Zoom to Loop</b> を押すと、範囲が大きく表示されます。上の細い帯は、いつも曲全体を表します。</li>
+    </ul>
+    <h3>キーボードでの操作</h3>
+    <ul>
+      <li><b>スペース</b>：再生と一時停止</li>
+      <li><b>A</b>：範囲の始まりを決める　<b>B</b>：範囲の終わりを決める</li>
+      <li><b>R</b>：A の位置から再開する（範囲がない時は曲の最初から）</li>
+    </ul>
+    <h3>繰り返す回数（Loop Count）</h3>
+    <p>1〜99回から選べます。<b>Endless</b> を押すと、Pause を押すまで繰り返します。</p>
+    <h3>範囲の保存（Saved Loops）</h3>
+    <ul>
+      <li><b>Save Loop</b> を押して、Intro や Solo などの名前を付けます。日本語の名前も使えます。</li>
+      <li>保存した名前を押すと、その範囲に切り替わります。</li>
+      <li>範囲を変えるには、名前を押して選び、A か B を動かしてから <b>Update Range</b> を押します。</li>
+      <li>名前の変更と削除は、名前を押して選び、<b>Edit</b> を押します。</li>
+      <li>保存した範囲はこのブラウザに残り、同じ曲を開くと戻ります。</li>
+    </ul>
+    <h3>ファイルへの保存と読み込み（Save JSON / Load JSON）</h3>
+    <p><b>Save JSON</b> を押すと、保存した範囲、速さ、回数、ギターの設定が、1つの小さなファイルになります。パソコンの Chrome と Edge では、保存先とファイル名を選べます。ほかのブラウザでは、ブラウザで決めたダウンロード先に入ります。控えを残す時や、別の端末に移す時に使います。曲は含まれないので、先に同じ曲を開いてから <b>Load JSON</b> を押してください。読み込むと今の範囲は置き換わるので、その前に確認の画面が出ます。そこで保存もできます。</p>
+    <h3>ギターを聞きやすくする</h3>
+    <ul>
+      <li><b>Guitar Boost</b> は、ギターの音域を大きくします。</li>
+      <li><b>Left</b> と <b>Right</b> は、左右の片方だけを鳴らします。ギターが片側に寄っている曲で役立ちます。</li>
+      <li><b>Cut Center</b> は、中央の音（主にボーカルとベース）を小さくします。</li>
+    </ul>
+    <h3>うまく動かない時</h3>
+    <ul>
+      <li>曲が開けない時は、MP3 か WAV に変換してから、もう一度選んでください。</li>
+      <li>音が出ない時は、音量を確かめてから、Pause と Play を押してください。</li>
+          </ul>
+  </div>
+</dialog>
+
+<div id="toast" role="status" hidden><span id="toastText"></span><button type="button" id="undo">Undo</button></div>
+
+<!--
+  The time-stretch engine. It is kept as text because it runs on the browser's
+  audio thread (AudioWorklet), with a fallback that runs it on the page.
+
+  Method: phase vocoder with identity phase locking. Each output frame is taken
+  from the song at a slowed-down position, then every spectral peak is rotated so
+  that it continues smoothly from the previous output frame. The rotation is
+  shared by left and right, which keeps the stereo image intact.
+-->
+<script type="text/plain" id="engine">
+class StretchEngine {
+  constructor(emit) {
+    this.emit = emit;
+    const N = this.N = 4096, H = this.H = N / 4, M = N / 2 + 1;
+    this.win = new Float32Array(N);
+    for (let i = 0; i < N; i++) this.win[i] = 0.5 - 0.5 * Math.cos(2 * Math.PI * i / N);
+    this.cos = new Float64Array(N / 2); this.sin = new Float64Array(N / 2);
+    for (let i = 0; i < N / 2; i++) { this.cos[i] = Math.cos(2 * Math.PI * i / N); this.sin[i] = Math.sin(2 * Math.PI * i / N); }
+    this.rev = new Uint16Array(N);
+    const bits = Math.log2(N);
+    for (let i = 0; i < N; i++) { let r = 0; for (let b = 0; b < bits; b++) if (i & (1 << b)) r |= 1 << (bits - 1 - b); this.rev[i] = r; }
+    const f = n => new Float64Array(n);
+    this.re = f(N); this.im = f(N);
+    this.cur = [f(M), f(M), f(M), f(M)];   // Lre Lim Rre Rim, at the current position
+    this.bef = [f(M), f(M), f(M), f(M)];   // the same, one hop earlier in the song
+    this.out = [f(M), f(M), f(M), f(M)];   // previous output frame
+    this.mag = f(M);
+    this.accL = f(N); this.accR = f(N);
+    this.read = H;
+    this.L = null; this.R = null; this.len = 0;
+    this.rate = 1; this.loop = null; this.target = 4; this.pass = 1;
+    this.playing = false; this.fresh = true; this.tail = -1;
+    this.id = 0; this.seekTo(0);
+  }
+  handle(m) {
+    if (m.type === 'load') { this.L = m.L; this.R = m.R || m.L; this.len = m.L.length; this.loop = null; this.pass = 1; this.playing = false; this.tail = -1; this.id = m.id; this.seekTo(0); }
+    else if (m.type === 'play') { if (m.restartCount) this.pass = 1; this.id = m.id; this.seekTo(m.pos); this.playing = true; this.tail = -1; }
+    else if (m.type === 'pause') { this.playing = false; this.tail = -1; }
+    else if (m.type === 'seek') { this.id = m.id; if (m.restartCount) this.pass = 1; this.seekTo(m.pos); }
+    else if (m.type === 'rate') this.rate = m.rate;
+    else if (m.type === 'target') this.target = m.target;
+    else if (m.type === 'loop') { this.loop = m.loop; if (m.restartCount) this.pass = 1; }
+  }
+  seekTo(p) { this.pos = p; this.fresh = true; this.hist = [[p, this.pass], [p, this.pass]]; }
+  fft(re, im) {
+    const N = this.N, rev = this.rev, C = this.cos, S = this.sin;
+    for (let i = 0; i < N; i++) { const j = rev[i]; if (j > i) { let t = re[i]; re[i] = re[j]; re[j] = t; t = im[i]; im[i] = im[j]; im[j] = t; } }
+    for (let s = 2; s <= N; s <<= 1) {
+      const h = s >> 1, q = N / s;
+      for (let k = 0; k < h; k++) {
+        const c = C[k * q], d = -S[k * q];
+        for (let a = k; a < N; a += s) {
+          const b = a + h, x = re[b] * c - im[b] * d, y = re[b] * d + im[b] * c;
+          re[b] = re[a] - x; im[b] = im[a] - y; re[a] += x; im[a] += y;
+        }
+      }
+    }
+  }
+  spectrum(start, dst) {
+    const { N, re, im, win, L, R, len } = this;
+    for (let i = 0; i < N; i++) {
+      const j = start + i;
+      if (j >= 0 && j < len) { re[i] = L[j] * win[i]; im[i] = R[j] * win[i]; } else { re[i] = 0; im[i] = 0; }
+    }
+    this.fft(re, im);
+    const [lr, li, rr, ri] = dst;
+    for (let k = 0; k <= N / 2; k++) {
+      const n = (N - k) & (N - 1);
+      lr[k] = (re[k] + re[n]) / 2; li[k] = (im[k] - im[n]) / 2;
+      rr[k] = (im[k] + im[n]) / 2; ri[k] = (re[n] - re[k]) / 2;
+    }
+  }
+  synth() {
+    const { N, H, cur, bef, out, mag, re, im, win } = this, half = N / 2;
+    const start = Math.round(this.pos) - half;
+    this.spectrum(start, cur);
+    const [lr, li, rr, ri] = cur, [ol, oi, pr, pi] = out;
+    if (this.fresh || this.rate === 1) {
+      for (let c = 0; c < 4; c++) out[c].set(cur[c]);
+      this.fresh = false;
+    } else {
+      this.spectrum(start - H, bef);
+      const [bl, bi, cr, ci] = bef;
+      for (let k = 0; k <= half; k++) mag[k] = lr[k] * lr[k] + li[k] * li[k] + rr[k] * rr[k] + ri[k] * ri[k];
+      let from = 0, peak = -1;
+      const region = (a, b, p) => {
+        let x = ol[p] * bl[p] + oi[p] * bi[p] + pr[p] * cr[p] + pi[p] * ci[p];
+        let y = oi[p] * bl[p] - ol[p] * bi[p] + pi[p] * cr[p] - pr[p] * ci[p];
+        const m = Math.sqrt(x * x + y * y);
+        if (m > 1e-12) { x /= m; y /= m; } else { x = 1; y = 0; }
+        for (let k = a; k < b; k++) {
+          ol[k] = lr[k] * x - li[k] * y; oi[k] = lr[k] * y + li[k] * x;
+          pr[k] = rr[k] * x - ri[k] * y; pi[k] = rr[k] * y + ri[k] * x;
+        }
+      };
+      // Neighbouring regions only read bins of their own peak, which lie ahead of what was written.
+      for (let k = 0; k <= half; k++) {
+        const v = mag[k];
+        const isPeak = (k < 1 || v > mag[k - 1]) && (k < 2 || v > mag[k - 2]) && (k + 1 > half || v >= mag[k + 1]) && (k + 2 > half || v >= mag[k + 2]);
+        if (!isPeak) continue;
+        if (peak >= 0) {
+          let cut = peak + 1;
+          for (let j = peak + 1; j < k; j++) if (mag[j] < mag[cut]) cut = j;
+          region(from, cut, peak); from = cut;
+        }
+        peak = k;
+      }
+      region(from, half + 1, peak < 0 ? 0 : peak);
+    }
+    // Inverse transform of (left + i * right), using the conjugate trick.
+    for (let k = 0; k <= half; k++) {
+      re[k] = ol[k] - pi[k]; im[k] = -(oi[k] + pr[k]);
+      if (k > 0 && k < half) { re[N - k] = ol[k] + pi[k]; im[N - k] = -(pr[k] - oi[k]); }
+    }
+    this.fft(re, im);
+    const g = 1 / (N * 1.5);
+    for (let i = 0; i < N; i++) { const w = win[i] * g; this.accL[i] += re[i] * w; this.accR[i] -= im[i] * w; }
+  }
+  frame() {
+    const { N, H, accL, accR } = this;
+    accL.copyWithin(0, H); accL.fill(0, N - H);
+    accR.copyWithin(0, H); accR.fill(0, N - H);
+    this.read = 0;
+    if (this.tail >= 0) {
+      if (this.tail-- === 0) { this.playing = false; this.emit({ type: 'ended', id: this.id, looped: !!this.loop }); }
+      return;
+    }
+    if (!this.playing || !this.L) return;
+    const lp = this.loop;
+    if (lp && this.pos >= lp.b) {
+      this.pass++;
+      if (this.target && this.pass > this.target) { this.tail = 3; return; }
+      this.pos = lp.a + Math.min(this.pos - lp.b, H);
+      this.fresh = true;
+    } else if (this.pos >= this.len) { this.tail = 3; return; }
+    this.synth();
+    this.hist.push([this.pos, this.pass]);
+    const h = this.hist.shift();
+    this.emit({ type: 'pos', id: this.id, pos: h[0], pass: h[1] });
+    this.pos += H * this.rate;
+  }
+  render(l, r) {
+    for (let i = 0; i < l.length; i++) {
+      if (this.read >= this.H) this.frame();
+      l[i] = this.accL[this.read]; r[i] = this.accR[this.read]; this.read++;
+    }
+  }
+}
+</script>
+
+<script>
+(function () {
+'use strict';
+const $ = id => document.getElementById(id);
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+const MIN_LOOP = 0.2;   // seconds
+const NUDGE = 0.05;     // seconds
+const MIN_VIEW = 2;     // seconds visible at full zoom
+
+const song = { loaded: false, name: '', dur: 0, sr: 44100, energy: null, loud: 0, block: 128, stereo: false };
+const st = { pos: 0, playing: false, finished: false, loop: null, pass: 1, speed: 100, count: 4, endless: false, loops: [], sel: null, view: { a: 0, d: 1 }, id: 0 };
+
+/* ---------- Audio ---------- */
+let ctx = null, chain = null, send = () => {}, engineReady = null;
+
+function initAudio() {
+  if (engineReady) return engineReady;
+  // Play through the iPhone silent switch, as a music app does.
+  try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) {}
+  ctx = new (window.AudioContext || window.webkitAudioContext)();
+  const g = v => { const n = ctx.createGain(); n.gain.value = v; return n; };
+  const input = g(1), split = ctx.createChannelSplitter(2), merge = ctx.createChannelMerger(2);
+  input.channelCount = 2; input.channelCountMode = 'explicit';
+  const ll = g(1), rl = g(0), lr = g(0), rr = g(1);
+  input.connect(split);
+  split.connect(ll, 0); split.connect(rl, 1); split.connect(lr, 0); split.connect(rr, 1);
+  ll.connect(merge, 0, 0); rl.connect(merge, 0, 0); lr.connect(merge, 0, 1); rr.connect(merge, 0, 1);
+  const f = (type, freq, q) => { const n = ctx.createBiquadFilter(); n.type = type; n.frequency.value = freq; if (q) n.Q.value = q; return n; };
+  const low = f('lowshelf', 130), mid = f('peaking', 1600, 0.6), high = f('highshelf', 6000), out = g(1);
+  merge.connect(low); low.connect(mid); mid.connect(high); high.connect(out); out.connect(ctx.destination);
+  chain = { input, ll, rl, lr, rr, low, mid, high, out };
+  applySound();
+
+  const src = $('engine').textContent;
+  engineReady = (async () => {
+    if (ctx.audioWorklet) {
+      try {
+        const code = src + `
+registerProcessor('earloop', class extends AudioWorkletProcessor {
+  constructor() { super(); this.e = new StretchEngine(m => this.port.postMessage(m)); this.port.onmessage = ev => this.e.handle(ev.data); }
+  process(_, o) { const c = o[0]; this.e.render(c[0], c[1]); return true; }
+});`;
+        // A data: URL also works when the page is opened straight from disk, where Chrome refuses blob: here.
+        await ctx.audioWorklet.addModule('data:text/javascript;charset=utf-8,' + encodeURIComponent(code));
+        const node = new AudioWorkletNode(ctx, 'earloop', { numberOfInputs: 0, outputChannelCount: [2] });
+        node.port.onmessage = e => onEngine(e.data);
+        node.connect(input);
+        send = (m, t) => node.port.postMessage(m, t || []);
+        return;
+      } catch (e) { console.warn('AudioWorklet is unavailable, using the fallback.', e); }
+    }
+    const eng = new (new Function(src + '; return StretchEngine;')())(m => setTimeout(onEngine, 0, m));
+    const node = ctx.createScriptProcessor(4096, 0, 2);
+    node.onaudioprocess = e => eng.render(e.outputBuffer.getChannelData(0), e.outputBuffer.getChannelData(1));
+    node.connect(input);
+    window.__earloopNode = node;   // keep a reference so it is not garbage-collected
+    send = m => eng.handle(m);
+  })();
+  return engineReady;
+}
+
+const side = () => document.querySelector('input[name="side"]:checked').value;
+function applySound() {
+  if (!chain) return;
+  const set = (p, v) => p.setTargetAtTime(v, ctx.currentTime, 0.02);
+  // Cut Center plays (left - right) in both ears, so it also works on a single phone speaker.
+  const m = { mix: [1, 0, 0, 1], cut: [.8, -.8, .8, -.8], left: [1, 0, 1, 0], right: [0, 1, 0, 1] }[side()];
+  set(chain.ll.gain, m[0]); set(chain.rl.gain, m[1]); set(chain.lr.gain, m[2]); set(chain.rr.gain, m[3]);
+  const a = $('boost').value / 100;
+  set(chain.low.gain, -20 * a); set(chain.mid.gain, 7 * a); set(chain.high.gain, -14 * a);
+  set(chain.out.gain, Math.pow(10, -4 * a / 20));
+}
+
+function onEngine(m) {
+  if (m.id !== st.id) return;
+  if (m.type === 'pos') {
+    if (!st.playing) return;
+    st.pos = m.pos / song.sr;
+    if (m.pass !== st.pass) { st.pass = m.pass; showPass(); }
+    follow(); dirty();
+  } else if (m.type === 'ended') {
+    st.playing = false; st.finished = true;
+    st.pos = st.loop ? st.loop.a : 0;
+    follow(); refresh();
+  }
+}
+
+/* ---------- Transport ---------- */
+async function play() {
+  if (!song.loaded) return;
+  if (ctx.state !== 'running') { try { await ctx.resume(); } catch (e) {} }
+  let fresh = st.finished;
+  if (st.loop && st.pos >= st.loop.b - 0.01) { st.pos = st.loop.a; fresh = true; }
+  if (fresh) st.pass = 1;
+  st.finished = false; st.playing = true;
+  send({ type: 'play', pos: st.pos * song.sr, id: ++st.id, restartCount: fresh });
+  refresh();
+}
+function pause() { st.playing = false; send({ type: 'pause' }); refresh(); }
+const toggle = () => st.playing ? pause() : play();
+
+function seek(t, restartCount) {
+  st.pos = clamp(t, 0, song.dur);
+  if (st.loop && st.pos >= st.loop.b) { st.pos = st.loop.a; restartCount = true; }
+  if (restartCount || st.finished) { st.pass = 1; restartCount = true; }
+  st.finished = false;
+  send({ type: 'seek', pos: st.pos * song.sr, id: ++st.id, restartCount: !!restartCount });
+  refresh();
+}
+function setLoop(a, b, isNew) {
+  a = clamp(a, 0, song.dur); b = clamp(b, 0, song.dur);
+  st.loop = { a, b };
+  if (isNew) { st.pass = 1; st.finished = false; }
+  send({ type: 'loop', loop: { a: a * song.sr, b: b * song.sr }, restartCount: !!isNew });
+  if (st.pos >= b) seek(a, true);
+  refresh();
+}
+function clearLoop() {
+  st.sel = null;
+  st.loop = null; st.pass = 1; st.finished = false;
+  send({ type: 'loop', loop: null, restartCount: true });
+  refresh();
+}
+function setPoint(which) {
+  const t = st.pos, L = st.loop;
+  if (which === 'a') {
+    const a = Math.min(t, song.dur - MIN_LOOP);
+    setLoop(a, L && L.b >= a + MIN_LOOP ? L.b : song.dur, true);
+  } else {
+    const b = Math.max(t, MIN_LOOP);
+    setLoop(L && L.a <= b - MIN_LOOP ? L.a : 0, b, true);
+  }
+}
+function moveEdge(which, t) {
+  const L = st.loop; if (!L) return;
+  if (which === 'a') setLoop(clamp(t, 0, L.b - MIN_LOOP), L.b, false);
+  else setLoop(L.a, clamp(t, L.a + MIN_LOOP, song.dur), false);
+}
+
+/* ---------- Loading ---------- */
+let loadNo = 0;
+async function load(file) {
+  if (!file) return;
+  const no = ++loadNo, shown = file.name.length > 40 ? file.name.slice(0, 28) + '…' + file.name.slice(-10) : file.name;
+  if (st.playing) pause();
+  $('empty').hidden = false; $('choose').hidden = true;
+  $('emptyText').className = ''; $('emptyText').textContent = 'Reading ' + shown + '…';
+  try {
+    const ready = initAudio();
+    const bytes = await file.arrayBuffer();
+    const buf = await new Promise((ok, no) => { const p = ctx.decodeAudioData(bytes, ok, no); if (p && p.catch) p.catch(no); });
+    await ready;
+    if (no !== loadNo) return;
+    if (buf.duration < MIN_LOOP * 2) throw new Error('too short');
+    const L = buf.getChannelData(0).slice(), R = buf.numberOfChannels > 1 ? buf.getChannelData(1).slice() : null;
+    song.dur = buf.duration; song.sr = buf.sampleRate; song.name = file.name.replace(/\.[^.]+$/, '');
+    analyse(L, R);
+    Object.assign(st, { pos: 0, playing: false, finished: false, loop: null, pass: 1, loops: [], sel: null, view: { a: 0, d: song.dur } });
+    song.key = 'earloop-song:' + file.name + '|' + song.dur.toFixed(1);
+    recall();
+    send({ type: 'load', L, R, id: ++st.id }, R ? [L.buffer, R.buffer] : [L.buffer]);
+    send({ type: 'rate', rate: st.speed / 100 });
+    sendTarget();
+    song.loaded = true;
+    if (!song.stereo) { document.querySelector('input[name="side"][value="mix"]').checked = true; applySound(); }
+    $('empty').hidden = true;
+  } catch (e) {
+    if (no !== loadNo) return;
+    console.warn(e);
+    $('emptyText').className = 'error';
+    $('emptyText').textContent = 'EarLoop could not read ' + shown + '. Try an MP3, WAV or M4A file.';
+    $('choose').hidden = false;
+    song.loaded = false;
+  }
+  refresh();
+}
+// Stores a running total of sound energy, so the average over any stretch is one subtraction.
+// Peaks are not used: in loud recordings nearly every peak is at the limit and the shape disappears.
+function analyse(L, R) {
+  const B = song.block, n = Math.ceil(L.length / B), sum = new Float64Array(n + 1);
+  const k = Math.exp(-2 * Math.PI * 150 / song.sr);   // leave out deep bass, which hides the attacks
+  let sumMid = 0, sumSide = 0, lowL = 0, lowR = 0;
+  for (let i = 0; i < n; i++) {
+    let e = 0;
+    for (let j = i * B, end = Math.min(j + B, L.length); j < end; j++) {
+      const l = L[j], r = R ? R[j] : l;
+      lowL = l + k * (lowL - l); lowR = r + k * (lowR - r);
+      e += (l - lowL) * (l - lowL) + (r - lowR) * (r - lowR);
+      sumMid += (l + r) * (l + r); sumSide += (l - r) * (l - r);
+    }
+    sum[i + 1] = sum[i] + e;
+  }
+  song.energy = sum;
+  song.loud = Math.sqrt(sum[n] / n);
+  song.stereo = sumSide > sumMid * 1e-4;
+}
+
+/* ---------- Saved loops ---------- */
+const IDEAS = ['Intro', 'Verse', 'Pre Chorus', 'Chorus', 'Post Chorus', 'Solo', 'Bridge', 'Outro'];
+const MAX_LOOPS = 200;
+// Accepts loops from storage or a file and returns only the ones that fit this song.
+function cleanLoops(list) {
+  if (!Array.isArray(list)) return [];
+  const out = [];
+  for (const l of list.slice(0, MAX_LOOPS)) {
+    if (!l || typeof l.name !== 'string' || !Number.isFinite(l.start) || !Number.isFinite(l.end)) continue;
+    const name = l.name.trim().slice(0, 40), a = clamp(l.start, 0, song.dur), b = clamp(l.end, 0, song.dur);
+    if (name && b - a >= MIN_LOOP - 1e-6) out.push({ name, a, b });
+  }
+  return out;
+}
+const plainLoops = () => st.loops.map(l => ({ name: l.name, start: +l.a.toFixed(3), end: +l.b.toFixed(3) }));
+function remember() {
+  st.loops.sort((x, y) => x.a - y.a || x.b - y.b);
+  try {
+    if (st.loops.length) localStorage.setItem(song.key, JSON.stringify(plainLoops()));
+    else localStorage.removeItem(song.key);
+  } catch (e) {}
+  showLoops();
+}
+function recall() {
+  try { st.loops = cleanLoops(JSON.parse(localStorage.getItem(song.key) || '[]')); } catch (e) { st.loops = []; }
+}
+const changed = () => !!(st.sel && st.loop && (Math.abs(st.sel.a - st.loop.a) > .002 || Math.abs(st.sel.b - st.loop.b) > .002));
+let listShown = '';
+function showLoops() {
+  const on = song.loaded;
+  $('saveLoop').disabled = !on || !st.loop || st.loops.length >= MAX_LOOPS;
+  $('saveJson').disabled = $('loadJson').disabled = !on;
+  $('edit').hidden = !on || !st.sel; $('update').hidden = !on || !changed();
+  const list = on ? st.loops : [];
+  $('loops').hidden = !list.length; $('noLoops').hidden = !!list.length;
+  $('noLoops').textContent = st.loop ? 'Press Save Loop to keep this part and give it a name.' : 'Set a loop, then save it with a name such as Intro or Solo.';
+  const key = JSON.stringify([on, plainLoops()]);
+  if (key !== listShown) {
+    listShown = key;
+    $('loops').replaceChildren(...list.map(l => {
+      const li = document.createElement('li'), b = document.createElement('button');
+      const n = document.createElement('span'), t = document.createElement('span');
+      b.type = 'button'; n.className = 'name'; n.textContent = l.name; b.title = l.name;
+      t.className = 'at num'; t.textContent = time(l.a).slice(0, -3);
+      b.append(n, t); b.addEventListener('click', () => pick(l)); li.append(b); return li;
+    }));
+  }
+  [...$('loops').querySelectorAll('button')].forEach((b, i) => b.setAttribute('aria-pressed', String(list[i] === st.sel)));
+}
+function pick(l) {
+  st.sel = l;
+  setLoop(l.a, l.b, true);
+  seek(l.a, true);
+  const d = Math.max((l.b - l.a) * 1.25, MIN_VIEW);
+  setView((l.a + l.b) / 2 - d / 2, d);
+}
+let editing = null;
+function openName(l) {
+  editing = l;
+  const r = l || st.loop;
+  $('nameTitle').textContent = l ? 'Edit Loop' : 'Save Loop';
+  $('nameRange').textContent = time(r.a) + ' to ' + time(r.b);
+  $('nameInput').value = l ? l.name : 'Loop ' + (st.loops.length + 1);
+  $('del').hidden = !l; $('nameError').hidden = true;
+  const used = new Set(st.loops.map(x => x.name)), ideas = IDEAS.filter(n => !used.has(n));
+  $('ideas').hidden = !ideas.length;
+  $('ideas').replaceChildren(...ideas.map(n => {
+    const b = document.createElement('button'); b.type = 'button'; b.textContent = n;
+    b.addEventListener('click', () => { $('nameInput').value = n; $('nameError').hidden = true; $('nameInput').focus(); });
+    return b;
+  }));
+  $('nameDialog').showModal(); $('nameInput').focus(); $('nameInput').select();
+}
+$('nameForm').addEventListener('submit', e => {
+  e.preventDefault();
+  const name = $('nameInput').value.trim();
+  if (!name) { $('nameError').hidden = false; $('nameInput').focus(); return; }
+  if (editing) editing.name = name;
+  else { st.sel = { name, a: st.loop.a, b: st.loop.b }; st.loops.push(st.sel); }
+  $('nameDialog').close(); remember();
+});
+$('nameCancel').addEventListener('click', () => $('nameDialog').close());
+$('del').addEventListener('click', () => {
+  const l = editing, key = song.key;
+  st.loops = st.loops.filter(x => x !== l); if (st.sel === l) st.sel = null;
+  $('nameDialog').close(); remember();
+  toast('Deleted ' + l.name + '.', () => { if (song.key === key) { st.loops.push(l); remember(); } });
+});
+$('saveLoop').addEventListener('click', () => openName(null));
+$('edit').addEventListener('click', () => openName(st.sel));
+$('update').addEventListener('click', () => {
+  const l = st.sel, old = { a: l.a, b: l.b };
+  l.a = st.loop.a; l.b = st.loop.b; remember();
+  toast('Updated ' + l.name + '.', () => { Object.assign(l, old); if (st.loops.includes(l)) remember(); });
+});
+
+/* ---------- JSON file ---------- */
+function settings() { return { speed: st.speed, loopCount: st.count, endless: st.endless, guitarBoost: +$('boost').value, listenTo: side() }; }
+function applySettings(o) {
+  if (!o || typeof o !== 'object') return;
+  if (Number.isFinite(o.speed)) setSpeed(o.speed);
+  setCount(Number.isFinite(o.loopCount) ? o.loopCount : NaN, typeof o.endless === 'boolean' ? o.endless : st.endless);
+  if (Number.isFinite(o.guitarBoost)) setBoost(clamp(o.guitarBoost, 0, 100));
+  if (['mix', 'cut', 'left', 'right'].includes(o.listenTo)) {
+    document.querySelector('input[name="side"][value="' + (song.stereo ? o.listenTo : 'mix') + '"]').checked = true;
+    applySound();
+  }
+}
+// Returns a message to show, or an empty string if the person cancelled.
+async function saveJson() {
+  const data = { app: 'EarLoop', version: 1, song: { name: song.name, duration: +song.dur.toFixed(3) }, settings: settings(), loops: plainLoops() };
+  const text = JSON.stringify(data, null, 2) + '\n';
+  const fileName = song.name.replace(/[\\/:*?"<>|]/g, '-') + '.earloop.json';
+  if (window.showSaveFilePicker) {   // Chrome and Edge on a computer: ask where to save
+    let handle = null;
+    try {
+      handle = await window.showSaveFilePicker({ id: 'earloop', suggestedName: fileName, types: [{ description: 'EarLoop JSON', accept: { 'application/json': ['.json'] } }] });
+      const w = await handle.createWritable();
+      await w.write(text); await w.close();
+      return 'Saved ' + handle.name + '.';
+    } catch (e) {
+      if (e.name === 'AbortError') return '';   // the person pressed Cancel
+      console.warn(e);
+      if (handle) return 'Could not save there. Try another folder.';
+    }
+  }
+  const link = document.createElement('a'), url = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
+  link.href = url; link.download = fileName;
+  document.body.append(link); link.click(); link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 10000);
+  return 'Sent to your browser\u2019s downloads.';
+}
+$('saveJson').addEventListener('click', async () => { const m = await saveJson(); if (m) toast(m); });
+async function loadJson(file) {
+  if (!file) return;
+  if (!song.loaded) { toast('Open the song first, then load the JSON file.'); return; }
+  const key = song.key;
+  let data;
+  try {
+    if (file.size > 1e6) throw new Error('too large');
+    data = JSON.parse(await file.text());
+    if (!data || data.app !== 'EarLoop' || !Array.isArray(data.loops)) throw new Error('not an EarLoop file');
+  } catch (e) { toast(file.name + ' is not an EarLoop JSON file.'); return; }
+  if (song.key !== key) return;
+  const before = { loops: st.loops, settings: settings() };
+  st.sel = null; st.loops = cleanLoops(data.loops);
+  applySettings(data.settings); remember(); refresh();
+  const n = st.loops.length, lost = data.loops.length - n, from = data.song || {};
+  let msg = 'Loaded ' + n + (n === 1 ? ' loop.' : ' loops.');
+  if (lost) msg += ' ' + lost + ' did not fit this song.';
+  else if (Number.isFinite(from.duration) && Math.abs(from.duration - song.dur) > 1) msg += ' This file was made for a different song' + (typeof from.name === 'string' ? ', ' + from.name.slice(0, 40) : '') + '.';
+  toast(msg, () => { if (song.key !== key) return; st.sel = null; st.loops = before.loops; applySettings(before.settings); remember(); refresh(); });
+}
+// Loading replaces the saved loops, so ask first when there are any. A dropped file waits here.
+let waiting = null;
+function askLoad(file) {
+  waiting = file || null;
+  const n = st.loops.length;
+  if (!song.loaded || !n) { startLoad(); return; }
+  $('loadText').textContent = (n === 1 ? 'Your saved loop' : 'Your ' + n + ' saved loops') + ' and current settings will be replaced.';
+  $('loadStatus').textContent = '';
+  $('loadDialog').showModal(); $('loadCancel').focus();
+}
+function startLoad() {
+  const f = waiting; waiting = null;
+  if (f) loadJson(f); else $('jsonFile').click();
+}
+$('loadJson').addEventListener('click', () => askLoad());
+$('loadCancel').addEventListener('click', () => $('loadDialog').close());
+$('loadSave').addEventListener('click', async () => { $('loadStatus').textContent = await saveJson(); });
+$('loadGo').addEventListener('click', () => { $('loadDialog').close(); startLoad(); });
+$('jsonFile').addEventListener('change', e => { loadJson(e.target.files[0]); e.target.value = ''; });
+
+/* ---------- Toast ---------- */
+let toastTimer = 0, undoFn = null;
+function toast(text, undo) {
+  clearTimeout(toastTimer); undoFn = undo || null;
+  $('toastText').textContent = text; $('undo').hidden = !undo; $('toast').hidden = false;
+  toastTimer = setTimeout(() => { $('toast').hidden = true; }, undo ? 8000 : 4000);
+}
+$('undo').addEventListener('click', () => { const f = undoFn; $('toast').hidden = true; undoFn = null; if (f) f(); });
+
+/* ---------- Help ---------- */
+function helpLang(ja) {
+  $('helpEn').hidden = ja; $('helpJa').hidden = !ja;
+  $('helpTitle').textContent = ja ? '使い方' : 'Help'; $('helpTitle').lang = ja ? 'ja' : 'en';
+  $('helpLang').textContent = ja ? 'English' : 'JPN'; $('helpLang').lang = ja ? 'en' : 'ja';
+  $('helpLang').setAttribute('aria-label', ja ? 'Show Help in English' : '日本語で表示');
+}
+$('helpBtn').addEventListener('click', () => { helpLang(false); $('help').showModal(); $('helpEn').scrollTop = 0; });
+$('helpLang').addEventListener('click', () => helpLang($('helpJa').hidden));
+$('helpClose').addEventListener('click', () => $('help').close());
+for (const id of ['help', 'nameDialog', 'loadDialog']) $(id).addEventListener('mousedown', e => {   // a press outside closes it
+  if (e.target !== $(id)) return;
+  const r = $(id).getBoundingClientRect();
+  if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) $(id).close();
+});
+
+/* ---------- Drawing ---------- */
+const wave = $('wave'), map = $('map');
+let colors = {}, need = true;
+const dirty = () => { need = true; };
+function readColors() {
+  const s = getComputedStyle(document.documentElement);
+  for (const k of ['ink', 'muted', 'line', 'mark', 'panel', 'main']) colors[k] = s.getPropertyValue('--' + k).trim();
+}
+function fit(c) {
+  const d = Math.min(window.devicePixelRatio || 1, 3), w = c.clientWidth, h = c.clientHeight;
+  if (c.width !== Math.round(w * d) || c.height !== Math.round(h * d)) { c.width = Math.round(w * d); c.height = Math.round(h * d); }
+  const g = c.getContext('2d'); g.setTransform(d, 0, 0, d, 0, 0); g.clearRect(0, 0, w, h);
+  return [g, w, h];
+}
+const PAD = 16;
+const xOf = (t, v, w) => PAD + (t - v.a) / v.d * (w - 2 * PAD);
+const tOf = (x, v, w) => clamp(v.a + (x - PAD) / (w - 2 * PAD) * v.d, 0, song.dur);
+
+function bars(g, w, top, h, v, step, bw) {
+  const E = song.energy, last = E.length - 1, L = st.loop, mid = top + h / 2;
+  const perPx = v.d / (w - 2 * PAD) * song.sr / song.block, i0 = v.a * song.sr / song.block;
+  const at = x => { const i = clamp(x, 0, last), f = Math.floor(i); return f >= last ? E[last] : E[f] + (E[f + 1] - E[f]) * (i - f); };
+  const vals = [];
+  for (let x = PAD; x < w - PAD; x += step) {
+    const s = i0 + (x - PAD) * perPx, len = Math.max(step * perPx, 1);
+    vals.push(Math.sqrt(Math.max(0, at(s + len) - at(s)) / len));
+  }
+  // Stretch the contrast to what is on screen: quiet bars become short, loud bars fill the height.
+  const order = vals.slice().sort((a, b) => a - b), pick = q => order[Math.floor(q * (order.length - 1))] || 0;
+  const hi = Math.max(pick(.98), song.loud * .08, 1e-9), lo = Math.min(pick(.1), hi * .75);
+  vals.forEach((m, i) => {
+    const x = PAD + i * step, t = v.a + (i * step + bw / 2) / (w - 2 * PAD) * v.d;
+    const size = m <= lo ? .1 * m / (lo || 1) : .1 + .9 * Math.min(1, (m - lo) / (hi - lo));
+    g.fillStyle = !L || (t >= L.a && t <= L.b) ? colors.ink : colors.line;
+    const bh = Math.max(1.5, size * h);
+    g.fillRect(x, mid - bh / 2, bw, bh);
+  });
+}
+function tab(g, x, y, text) {
+  g.fillStyle = colors.ink; g.beginPath();
+  if (g.roundRect) g.roundRect(x - 12, y, 24, 24, 8); else g.rect(x - 12, y, 24, 24);
+  g.fill();
+  g.fillStyle = colors.panel; g.font = '700 14px Archivo, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.fillText(text, x, y + 12.5);
+}
+function draw() {
+  if (!colors.ink) readColors();
+  { // Waveform
+    const [g, w, h] = fit(wave);
+    if (song.loaded) {
+      const v = st.view, L = st.loop, top = 38, bh = h - top - 14;
+      g.save(); g.beginPath(); g.rect(4, 0, w - 8, h); g.clip();
+      if (L) { const a = xOf(L.a, v, w), b = xOf(L.b, v, w); g.fillStyle = colors.mark; g.fillRect(a, 0, b - a, h); }
+      bars(g, w, top, bh, v, 4, 2.5);
+      if (L) for (const [k, t] of [['A', L.a], ['B', L.b]]) {
+        const x = xOf(t, v, w); if (x < -20 || x > w + 20) continue;
+        g.fillStyle = colors.ink; g.fillRect(x - 1, 8, 2, h - 16); tab(g, clamp(x, 16, w - 16), 7, k);
+      }
+      const px = xOf(st.pos, v, w);
+      if (px >= 0 && px <= w) {
+        g.fillStyle = colors.panel; g.fillRect(px - 3, top - 6, 6, h - top - 2);
+        g.fillStyle = colors.ink; g.fillRect(px - 1.25, top - 6, 2.5, h - top - 2);
+        g.beginPath(); g.moveTo(px - 7, top - 12); g.lineTo(px + 7, top - 12); g.lineTo(px, top - 2); g.fill();
+      }
+      g.restore();
+    }
+  }
+  { // Whole-song map
+    const [g, w, h] = fit(map);
+    if (song.loaded) {
+      const v = { a: 0, d: song.dur };
+      if (st.view.d < song.dur - 0.01) {
+        g.fillStyle = colors.mark; g.beginPath();
+        const a = xOf(st.view.a, v, w), b = xOf(st.view.a + st.view.d, v, w);
+        if (g.roundRect) g.roundRect(a, 4, Math.max(6, b - a), h - 8, 8); else g.rect(a, 4, Math.max(6, b - a), h - 8);
+        g.fill();
+      }
+      bars(g, w, 9, h - 18, v, 3, 1.75);
+      g.fillStyle = colors.ink; g.fillRect(xOf(st.pos, v, w) - 1, 4, 2, h - 8);
+    }
+  }
+  $('clock').innerHTML = song.loaded ? time(st.pos) + ' <span>/ ' + time(song.dur) + '</span>' : '';
+  wave.setAttribute('aria-valuenow', st.pos.toFixed(1));
+  wave.setAttribute('aria-valuetext', time(st.pos));
+}
+function tick() { if (need) { need = false; draw(); } requestAnimationFrame(tick); }
+
+function time(t) {
+  const c = Math.round(t * 100), m = Math.floor(c / 6000);
+  return m + ':' + ((c % 6000) / 100).toFixed(2).padStart(5, '0');
+}
+function setView(a, d) {
+  d = clamp(d, Math.min(MIN_VIEW, song.dur), song.dur);
+  st.view = { a: clamp(a, 0, song.dur - d), d };
+  refresh();
+}
+function zoom(f) {
+  const v = st.view, L = st.loop;
+  const inView = st.pos >= v.a && st.pos <= v.a + v.d;
+  const c = L ? (L.a + L.b) / 2 : inView ? st.pos : v.a + v.d / 2;
+  setView(c - v.d * f / 2, v.d * f);
+}
+function follow() {
+  const v = st.view;
+  if (drag || v.d >= song.dur) return;
+  if (st.pos < v.a || st.pos > v.a + v.d) st.view = { a: clamp(st.pos - v.d * 0.05, 0, song.dur - v.d), d: v.d };
+}
+
+/* ---------- State to screen ---------- */
+function showPass() {
+  const put = (id, s) => { if ($(id).textContent !== s) $(id).textContent = s; };
+  const total = Math.max(st.count, st.pass), many = n => n + (n === 1 ? ' Time' : ' Times');
+  if (!st.loop) {
+    put('countOut', st.endless ? 'Endless' : many(st.count));
+    put('pass', song.loaded ? 'Set a loop to use this.' : '');
+  } else {
+    put('countOut', st.endless ? 'Loop ' + st.pass : st.pass + ' of ' + total);
+    put('pass', st.finished ? 'Finished' : st.endless ? 'Repeats until you press Pause.' : 'Stops after ' + many(total).toLowerCase() + '.');
+  }
+}
+function refresh() {
+  const on = song.loaded, L = st.loop;
+  $('songName').textContent = on ? song.name : 'No Song Yet';
+  $('songName').title = on ? song.name : '';
+  $('clock').hidden = $('change').hidden = !on;
+  for (const id of ['play', 'restart', 'setA', 'setB']) $(id).disabled = !on;
+  for (const id of ['clear', 'zoomLoop']) $(id).disabled = !on || !L;
+  document.querySelectorAll('[data-nudge]').forEach(b => { b.disabled = !on || !L; });
+  $('zoomIn').disabled = !on || st.view.d <= Math.min(MIN_VIEW, song.dur) + 0.001;
+  $('zoomOut').disabled = !on || st.view.d >= song.dur - 0.001;
+  $('play').textContent = st.playing ? 'Pause' : 'Play';
+  $('outA').textContent = L ? time(L.a) : '–';
+  $('outB').textContent = L ? time(L.b) : '–';
+  wave.tabIndex = on ? 0 : -1;
+  wave.setAttribute('aria-valuemax', song.dur.toFixed(1));
+  const stereo = !on || song.stereo;
+  document.querySelectorAll('input[name="side"]').forEach(i => { i.disabled = !stereo && i.value !== 'mix'; });
+  $('sideNote').textContent = !stereo
+    ? 'This song is mono, so only Full Mix is available. Guitar Boost still works.'
+    : { mix: 'Try Left or Right first. Many songs have a guitar on one side.',
+        cut: 'Vocals and bass usually sit in the center, so they get quieter.',
+        left: 'Only the left side, played in both ears.',
+        right: 'Only the right side, played in both ears.' }[side()];
+  showPass(); showLoops(); dirty();
+}
+function setBoost(v) {
+  $('boost').value = v; v = +$('boost').value;
+  $('boostOut').textContent = v ? v + '%' : 'Off';
+  $('boost').setAttribute('aria-valuetext', v ? v + '%' : 'Off'); applySound();
+}
+function setSpeed(v) {
+  st.speed = clamp(Math.round(v), 25, 100);
+  $('speed').value = st.speed; $('speedOut').textContent = st.speed + '%';
+  $('speed').setAttribute('aria-valuetext', st.speed + '%');
+  $('slower').disabled = st.speed <= 25; $('faster').disabled = st.speed >= 100;
+  document.querySelectorAll('[data-speed]').forEach(b => b.setAttribute('aria-pressed', String(+b.dataset.speed === st.speed)));
+  send({ type: 'rate', rate: st.speed / 100 });
+}
+function sendTarget() { send({ type: 'target', target: st.endless ? 0 : st.count }); }
+function setCount(n, endless) {
+  if (Number.isFinite(n)) st.count = clamp(Math.round(n), 1, 99);
+  st.endless = endless;
+  $('count').value = st.count; $('count').disabled = endless;
+  $('fewer').disabled = endless || st.count <= 1; $('more').disabled = endless || st.count >= 99;
+  $('endless').setAttribute('aria-pressed', String(endless));
+  sendTarget(); showPass();
+}
+
+/* ---------- Waveform input ---------- */
+let drag = null;
+function edgeAt(x, touch) {
+  if (!st.loop) return null;
+  const w = wave.clientWidth, r = touch ? 22 : 12;
+  const da = Math.abs(x - xOf(st.loop.a, st.view, w)), db = Math.abs(x - xOf(st.loop.b, st.view, w));
+  if (Math.min(da, db) > r) return null;
+  return da < db ? 'a' : 'b';
+}
+const localX = (e, c) => e.clientX - c.getBoundingClientRect().left;
+wave.addEventListener('pointerdown', e => {
+  if (!song.loaded || e.button) return;
+  const x = localX(e, wave);
+  drag = { edge: edgeAt(x, e.pointerType === 'touch'), x0: x, t0: tOf(x, st.view, wave.clientWidth), moved: false, before: st.loop };
+  wave.setPointerCapture(e.pointerId);
+});
+wave.addEventListener('pointermove', e => {
+  if (!song.loaded) return;
+  const x = localX(e, wave);
+  if (!drag) { wave.classList.toggle('grab', !!edgeAt(x, false)); return; }
+  if (!drag.moved && Math.abs(x - drag.x0) < 6) return;
+  drag.moved = true;
+  const t = tOf(x, st.view, wave.clientWidth);
+  if (drag.edge) moveEdge(drag.edge, t);
+  else { st.loop = { a: Math.min(t, drag.t0), b: Math.max(t, drag.t0) }; refresh(); }   // preview only
+});
+function endDrag(e, cancelled) {
+  if (!drag) return;
+  const d = drag; drag = null;
+  if (d.edge) return;
+  if (cancelled) { st.loop = d.before; refresh(); return; }
+  if (!d.moved) { seek(d.t0); return; }
+  let { a, b } = st.loop;
+  if (b - a < MIN_LOOP) { b = Math.min(song.dur, a + MIN_LOOP); a = b - MIN_LOOP; }
+  st.sel = null;
+  setLoop(a, b, true);
+  seek(a, true);
+}
+wave.addEventListener('pointerup', e => endDrag(e, false));
+wave.addEventListener('pointercancel', e => endDrag(e, true));
+wave.addEventListener('wheel', e => {
+  if (!song.loaded) return;
+  const v = st.view, w = wave.clientWidth;
+  if (e.ctrlKey || e.metaKey) {
+    e.preventDefault();
+    const t = tOf(localX(e, wave), v, w), d = clamp(v.d * Math.exp(e.deltaY * 0.01), Math.min(MIN_VIEW, song.dur), song.dur);
+    setView(t - (t - v.a) / v.d * d, d);
+  } else if (Math.abs(e.deltaX) > Math.abs(e.deltaY)) {
+    e.preventDefault(); setView(v.a + e.deltaX / w * v.d, v.d);
+  }
+}, { passive: false });
+wave.addEventListener('keydown', e => {
+  const s = { ArrowLeft: -1, ArrowRight: 1, PageDown: -10, PageUp: 10 }[e.key];
+  if (!song.loaded || !s) return;
+  e.preventDefault(); seek(st.pos + s); follow();
+});
+let mapping = false;
+const mapSeek = e => { seek(tOf(localX(e, map), { a: 0, d: song.dur }, map.clientWidth)); const v = st.view; setView(st.pos - v.d / 2, v.d); };
+map.addEventListener('pointerdown', e => { if (!song.loaded || e.button) return; mapping = true; map.setPointerCapture(e.pointerId); mapSeek(e); });
+map.addEventListener('pointermove', e => { if (mapping) mapSeek(e); });
+for (const n of ['pointerup', 'pointercancel']) map.addEventListener(n, () => { mapping = false; });
+
+/* ---------- Controls ---------- */
+const click = (id, f) => $(id).addEventListener('click', f);
+click('choose', () => $('file').click());
+click('change', () => $('file').click());
+$('file').addEventListener('change', e => { load(e.target.files[0]); e.target.value = ''; });
+click('play', toggle);
+const restart = () => { seek(st.loop ? st.loop.a : 0, true); follow(); };
+click('restart', restart);
+click('setA', () => setPoint('a'));
+click('setB', () => setPoint('b'));
+click('clear', clearLoop);
+click('zoomIn', () => zoom(.5));
+click('zoomOut', () => zoom(2));
+click('zoomLoop', () => { const L = st.loop, d = (L.b - L.a) * 1.25; setView((L.a + L.b) / 2 - Math.max(d, MIN_VIEW) / 2, d); });
+document.querySelectorAll('[data-nudge]').forEach(b => b.addEventListener('click', () => {
+  const [k, s] = b.dataset.nudge.split(','); moveEdge(k, st.loop[k] + s * NUDGE);
+}));
+$('speed').addEventListener('input', e => setSpeed(+e.target.value));
+click('slower', () => setSpeed(st.speed - 5));
+click('faster', () => setSpeed(st.speed + 5));
+document.querySelectorAll('[data-speed]').forEach(b => b.addEventListener('click', () => setSpeed(+b.dataset.speed)));
+$('count').addEventListener('change', e => setCount(e.target.value === '' ? NaN : +e.target.value, false));
+click('fewer', () => setCount(st.count - 1, false));
+click('more', () => setCount(st.count + 1, false));
+click('endless', () => setCount(st.count, !st.endless));
+$('boost').addEventListener('input', e => setBoost(e.target.value));
+document.querySelectorAll('input[name="side"]').forEach(i => i.addEventListener('change', () => { applySound(); refresh(); }));
+
+// Space plays and pauses. A mouse click gives focus back, so Space does not press the last button again.
+document.addEventListener('click', e => { const b = e.target.closest('button'); if (b && e.detail > 0) b.blur(); });
+document.addEventListener('keydown', e => {
+  if (e.code !== 'Space' || e.repeat || e.ctrlKey || e.metaKey || e.altKey || !song.loaded || document.querySelector('dialog[open]')) return;
+  if (e.target.closest && e.target.closest('button')) return;
+  e.preventDefault(); toggle();
+});
+// A and B set the loop points, and R restarts. While a Japanese input method is on, only the key position is known.
+document.addEventListener('keydown', e => {
+  if (e.repeat || e.ctrlKey || e.metaKey || e.altKey || !song.loaded || document.querySelector('dialog[open]')) return;
+  const k = /^[a-z]$/i.test(e.key) ? e.key.toLowerCase() : { KeyA: 'a', KeyB: 'b', KeyR: 'r' }[e.code];
+  if (k !== 'a' && k !== 'b' && k !== 'r') return;
+  e.preventDefault();
+  if (k === 'r') restart(); else setPoint(k);
+});
+
+// Drop a file anywhere on the page.
+let depth = 0;
+const over = v => $('empty').classList.toggle('over', v);
+document.addEventListener('dragenter', e => { e.preventDefault(); depth++; over(true); });
+document.addEventListener('dragleave', () => { if (--depth <= 0) { depth = 0; over(false); } });
+document.addEventListener('dragover', e => e.preventDefault());
+document.addEventListener('drop', e => { e.preventDefault(); depth = 0; over(false); if (document.querySelector('dialog[open]')) return; const f = e.dataTransfer.files[0]; if (f && /\.json$/i.test(f.name)) askLoad(f); else load(f); });
+
+/* ---------- Theme and Full Screen ---------- */
+function theme(t) {
+  document.documentElement.dataset.theme = t;
+  document.querySelector('input[name="theme"][value="' + t + '"]').checked = true;
+  document.querySelector('meta[name="theme-color"]').content = t === 'night' ? '#232326' : '#e8e8eb';
+  readColors(); dirty();
+}
+document.querySelectorAll('input[name="theme"]').forEach(i => i.addEventListener('change', () => {
+  theme(i.value); try { localStorage.setItem('earloop-theme', i.value); } catch (e) {}
+}));
+const root = document.documentElement;
+const fsOn = () => document.fullscreenElement || document.webkitFullscreenElement;
+if (!(document.fullscreenEnabled || document.webkitFullscreenEnabled)) $('full').hidden = true;
+click('full', () => {
+  const p = fsOn() ? (document.exitFullscreen || document.webkitExitFullscreen).call(document)
+                   : (root.requestFullscreen || root.webkitRequestFullscreen).call(root);
+  if (p && p.catch) p.catch(() => {});
+});
+for (const n of ['fullscreenchange', 'webkitfullscreenchange']) document.addEventListener(n, () => {
+  const s = fsOn() ? 'Exit Full Screen' : 'Full Screen';
+  $('fullText').textContent = s; $('full').setAttribute('aria-label', s);
+});
+
+new ResizeObserver(dirty).observe(wave);
+if (document.fonts) document.fonts.ready.then(dirty);
+theme(root.dataset.theme);
+setSpeed(100); setCount(4, false); refresh(); tick();
+})();
+</script>
+</body>
+</html>
