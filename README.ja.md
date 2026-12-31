@@ -1,8 +1,8 @@
-# EarLoop
+# RiffCrawl
 
 [![English](images/button-en.svg)](README.md)
 
-**アプリを開く：<https://hugesesame.github.io/earloop/>**
+**アプリを開く：<https://hugesesame.github.io/riffcrawl/>**
 
 耳コピをするギタリストのための練習用プレーヤーです。音の高さを変えずにゆっくり再生し、練習したい所だけを繰り返し、ギターの音を聞きやすくできます。
 
@@ -10,7 +10,7 @@
 
 ## アプリの開き方
 
-パソコン、タブレット、スマホのブラウザで **<https://hugesesame.github.io/earloop/>** を開きます。インストールも会員登録もいりません。
+パソコン、タブレット、スマホのブラウザで **<https://hugesesame.github.io/riffcrawl/>** を開きます。インストールも会員登録もいりません。
 
 曲は、MP3、WAV、M4A などの音声ファイルとして、端末に保存されている必要があります。YouTube や Spotify などの曲は再生できません。
 
@@ -74,7 +74,7 @@
 
 1. この GitHub のページで、緑色の **Code** ボタンを押し、**Download ZIP** を選びます。
 2. ダウンロードした ZIP ファイルを開いて展開します。Windows では、右クリックして **すべて展開** を選びます。
-3. 展開したフォルダーの中の **index.html** をダブルクリックします。ブラウザで EarLoop が開きます。
+3. 展開したフォルダーの中の **index.html** をダブルクリックします。ブラウザで RiffCrawl が開きます。
 
 アプリはこのファイル1つだけなので、好きな場所に移せます。インターネットにつながっていなくても動きます。その時は、文字の形が少し変わるだけです。
 

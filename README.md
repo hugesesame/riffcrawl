@@ -1,18 +1,18 @@
-# EarLoop
+# RiffCrawl
 
 [![日本語](images/button-ja.svg)](README.ja.md)
 
-**Open the App: <https://hugesesame.github.io/earloop/>**
+**Open the App: <https://hugesesame.github.io/riffcrawl/>**
 
 A practice player for guitarists who learn songs by ear. Slow a song down without changing its pitch, loop the part you are working on, and make the guitar easier to hear.
 
-![EarLoop in Day Mode: a waveform with a loop marked from A to B, playing at half speed](images/day.png)
+![RiffCrawl in Day Mode: a waveform with a loop marked from A to B, playing at half speed](images/day.png)
 
 ## Open the App
 
-Go to **<https://hugesesame.github.io/earloop/>** on a computer, tablet or phone. There is nothing to install and no account to create.
+Go to **<https://hugesesame.github.io/riffcrawl/>** on a computer, tablet or phone. There is nothing to install and no account to create.
 
-You need a song saved as an audio file on your device, such as an MP3, WAV or M4A. EarLoop cannot play songs from YouTube, Spotify or other streaming services.
+You need a song saved as an audio file on your device, such as an MP3, WAV or M4A. RiffCrawl cannot play songs from YouTube, Spotify or other streaming services.
 
 ## How to Use
 
@@ -54,7 +54,7 @@ Saved loops stay in your browser and return when you open the same song.
 
 To use it later or on another device, open the same song, press **Load JSON**, and pick that file. The song itself is not in the file.
 
-Loading a file replaces the loops you have now. EarLoop warns you first, and you can press **Save JSON** in that message to keep them.
+Loading a file replaces the loops you have now. RiffCrawl warns you first, and you can press **Save JSON** in that message to keep them.
 
 ### Make the Guitar Easier to Hear
 
@@ -72,7 +72,7 @@ You do not need any programming tools.
 
 1. On this GitHub page, press the green **Code** button, then **Download ZIP**.
 2. Open the downloaded ZIP file to unpack it. On Windows, right-click it and choose **Extract All**.
-3. Open the unpacked folder and double-click **index.html**. EarLoop opens in your browser.
+3. Open the unpacked folder and double-click **index.html**. RiffCrawl opens in your browser.
 
 The whole app is that one file, so you can move it anywhere you like. It works without an internet connection; only the lettering looks slightly different.
 
@@ -89,9 +89,9 @@ Your songs are never uploaded. They are opened and played inside your browser. T
 
 ## More Screenshots
 
-![EarLoop in Night Mode](images/night.png)
+![RiffCrawl in Night Mode](images/night.png)
 
-<img src="images/phone.png" alt="EarLoop on a phone, with the Play button fixed at the bottom" width="320">
+<img src="images/phone.png" alt="RiffCrawl on a phone, with the Play button fixed at the bottom" width="320">
 
 ## For Developers
 

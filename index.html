@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>EarLoop: Slow Down and Loop Songs to Learn Guitar by Ear</title>
+<title>RiffCrawl: Slow Down and Loop Songs to Learn Guitar by Ear</title>
 <meta name="description" content="Slow a song down without changing its pitch, loop the part you are learning, and bring the guitar forward. Runs in your browser. Your music never leaves your device.">
 <meta name="theme-color" content="#e8e8eb">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23dfdfe4'/%3E%3Cpath d='M6 14v4M11 9v14M16 5v22M21 10v12M26 14v4' stroke='%231d1d20' stroke-width='2.6' stroke-linecap='round'/%3E%3C/svg%3E">
@@ -326,7 +326,7 @@ input[type="range"]:focus-visible { outline-offset: 0; }
 <body>
 <div class="page">
   <header>
-    <h1>EarLoop</h1>
+    <h1>RiffCrawl</h1>
     <div class="seg" role="radiogroup" aria-label="Color Mode">
       <label><input type="radio" name="theme" value="day">Day</label>
       <label><input type="radio" name="theme" value="night">Night</label>
@@ -518,7 +518,7 @@ input[type="range"]:focus-visible { outline-offset: 0; }
       <li>Saved loops stay in this browser and return when you open the same song.</li>
     </ul>
     <h3>Save JSON and Load JSON</h3>
-    <p><b>Save JSON</b> makes a small file with your saved loops, speed, loop count and guitar settings. In Chrome and Edge on a computer, you choose the folder and file name. Other browsers use their own download folder. Use the file as a backup or to move to another device. The song itself is not inside, so open the same song first, then press <b>Load JSON</b>. Loading replaces your saved loops, so EarLoop asks first and lets you save them.</p>
+    <p><b>Save JSON</b> makes a small file with your saved loops, speed, loop count and guitar settings. In Chrome and Edge on a computer, you choose the folder and file name. Other browsers use their own download folder. Use the file as a backup or to move to another device. The song itself is not inside, so open the same song first, then press <b>Load JSON</b>. Loading replaces your saved loops, so RiffCrawl asks first and lets you save them.</p>
     <h3>Hear the Guitar Better</h3>
     <ul>
       <li><b>Guitar Boost</b> turns up the range where guitars sit.</li>
@@ -766,13 +766,13 @@ function initAudio() {
     if (ctx.audioWorklet) {
       try {
         const code = src + `
-registerProcessor('earloop', class extends AudioWorkletProcessor {
+registerProcessor('riffcrawl', class extends AudioWorkletProcessor {
   constructor() { super(); this.e = new StretchEngine(m => this.port.postMessage(m)); this.port.onmessage = ev => this.e.handle(ev.data); }
   process(_, o) { const c = o[0]; this.e.render(c[0], c[1]); return true; }
 });`;
         // A data: URL also works when the page is opened straight from disk, where Chrome refuses blob: here.
         await ctx.audioWorklet.addModule('data:text/javascript;charset=utf-8,' + encodeURIComponent(code));
-        const node = new AudioWorkletNode(ctx, 'earloop', { numberOfInputs: 0, outputChannelCount: [2] });
+        const node = new AudioWorkletNode(ctx, 'riffcrawl', { numberOfInputs: 0, outputChannelCount: [2] });
         node.port.onmessage = e => onEngine(e.data);
         node.connect(input);
         send = (m, t) => node.port.postMessage(m, t || []);
@@ -783,7 +783,7 @@ registerProcessor('earloop', class extends AudioWorkletProcessor {
     const node = ctx.createScriptProcessor(4096, 0, 2);
     node.onaudioprocess = e => eng.render(e.outputBuffer.getChannelData(0), e.outputBuffer.getChannelData(1));
     node.connect(input);
-    window.__earloopNode = node;   // keep a reference so it is not garbage-collected
+    window.__riffcrawlNode = node;   // keep a reference so it is not garbage-collected
     send = m => eng.handle(m);
   })();
   return engineReady;
@@ -886,6 +886,7 @@ async function load(file) {
     song.dur = buf.duration; song.sr = buf.sampleRate; song.name = file.name.replace(/\.[^.]+$/, '');
     analyse(L, R);
     Object.assign(st, { pos: 0, playing: false, finished: false, loop: null, pass: 1, loops: [], sel: null, view: { a: 0, d: song.dur } });
+    // Storage keys keep the app's first name, EarLoop, so loops saved before the rename still open.
     song.key = 'earloop-song:' + file.name + '|' + song.dur.toFixed(1);
     recall();
     send({ type: 'load', L, R, id: ++st.id }, R ? [L.buffer, R.buffer] : [L.buffer]);
@@ -898,7 +899,7 @@ async function load(file) {
     if (no !== loadNo) return;
     console.warn(e);
     $('emptyText').className = 'error';
-    $('emptyText').textContent = 'EarLoop could not read ' + shown + '. Try an MP3, WAV or M4A file.';
+    $('emptyText').textContent = 'RiffCrawl could not read ' + shown + '. Try an MP3, WAV or M4A file.';
     $('choose').hidden = false;
     song.loaded = false;
   }
@@ -1035,13 +1036,13 @@ function applySettings(o) {
 }
 // Returns a message to show, or an empty string if the person cancelled.
 async function saveJson() {
-  const data = { app: 'EarLoop', version: 1, song: { name: song.name, duration: +song.dur.toFixed(3) }, settings: settings(), loops: plainLoops() };
+  const data = { app: 'RiffCrawl', version: 1, song: { name: song.name, duration: +song.dur.toFixed(3) }, settings: settings(), loops: plainLoops() };
   const text = JSON.stringify(data, null, 2) + '\n';
-  const fileName = song.name.replace(/[\\/:*?"<>|]/g, '-') + '.earloop.json';
+  const fileName = song.name.replace(/[\\/:*?"<>|]/g, '-') + '.riffcrawl.json';
   if (window.showSaveFilePicker) {   // Chrome and Edge on a computer: ask where to save
     let handle = null;
     try {
-      handle = await window.showSaveFilePicker({ id: 'earloop', suggestedName: fileName, types: [{ description: 'EarLoop JSON', accept: { 'application/json': ['.json'] } }] });
+      handle = await window.showSaveFilePicker({ id: 'riffcrawl', suggestedName: fileName, types: [{ description: 'RiffCrawl JSON', accept: { 'application/json': ['.json'] } }] });
       const w = await handle.createWritable();
       await w.write(text); await w.close();
       return 'Saved ' + handle.name + '.';
@@ -1066,8 +1067,8 @@ async function loadJson(file) {
   try {
     if (file.size > 1e6) throw new Error('too large');
     data = JSON.parse(await file.text());
-    if (!data || data.app !== 'EarLoop' || !Array.isArray(data.loops)) throw new Error('not an EarLoop file');
-  } catch (e) { toast(file.name + ' is not an EarLoop JSON file.'); return; }
+    if (!data || !['RiffCrawl', 'EarLoop'].includes(data.app) || !Array.isArray(data.loops)) throw new Error('not a RiffCrawl file');
+  } catch (e) { toast(file.name + ' is not a RiffCrawl JSON file.'); return; }
   if (song.key !== key) return;
   const before = { loops: st.loops, settings: settings() };
   st.sel = null; st.loops = cleanLoops(data.loops);
