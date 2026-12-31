@@ -96,3 +96,7 @@ Your songs are never uploaded. They are opened and played inside your browser. T
 ## For Developers
 
 Everything is in `index.html`, with no build step and no libraries. Slow playback uses a phase vocoder with phase locking, running in an AudioWorklet. The tone and left/right controls use standard Web Audio nodes.
+
+## License
+
+[MIT](LICENSE)
