@@ -25,10 +25,10 @@
   --bg: #e8e8eb;
   --panel: #ebebee;
   --well: #dfdfe4;
-  --ink: #1d1d20;
-  --muted: #57575f;
+  --ink: #48484f;
+  --muted: #61616a;
   --line: #a3a3ad;
-  --solid: #1d1d20;
+  --solid: #48484f;
   --on-solid: #f6f6f8;
   --main: #cdcdd5;
   --main-hover: #c3c3cc;
@@ -46,10 +46,10 @@
   --bg: #232326;
   --panel: #27272a;
   --well: #1d1d20;
-  --ink: #eeeef1;
-  --muted: #adadb6;
+  --ink: #bebec6;
+  --muted: #9c9ca6;
   --line: #5e5e68;
-  --solid: #eeeef1;
+  --solid: #bebec6;
   --on-solid: #1d1d20;
   --main: #3f3f46;
   --main-hover: #4a4a52;
@@ -1130,7 +1130,7 @@ let colors = {}, need = true;
 const dirty = () => { need = true; };
 function readColors() {
   const s = getComputedStyle(document.documentElement);
-  for (const k of ['ink', 'muted', 'line', 'mark', 'panel', 'main']) colors[k] = s.getPropertyValue('--' + k).trim();
+  for (const k of ['solid', 'muted', 'line', 'mark', 'panel', 'main']) colors[k] = s.getPropertyValue('--' + k).trim();
 }
 function fit(c) {
   const d = Math.min(window.devicePixelRatio || 1, 3), w = c.clientWidth, h = c.clientHeight;
@@ -1157,20 +1157,20 @@ function bars(g, w, top, h, v, step, bw) {
   vals.forEach((m, i) => {
     const x = PAD + i * step, t = v.a + (i * step + bw / 2) / (w - 2 * PAD) * v.d;
     const size = m <= lo ? .1 * m / (lo || 1) : .1 + .9 * Math.min(1, (m - lo) / (hi - lo));
-    g.fillStyle = !L || (t >= L.a && t <= L.b) ? colors.ink : colors.line;
+    g.fillStyle = !L || (t >= L.a && t <= L.b) ? colors.solid : colors.line;
     const bh = Math.max(1.5, size * h);
     g.fillRect(x, mid - bh / 2, bw, bh);
   });
 }
 function tab(g, x, y, text) {
-  g.fillStyle = colors.ink; g.beginPath();
+  g.fillStyle = colors.solid; g.beginPath();
   if (g.roundRect) g.roundRect(x - 12, y, 24, 24, 8); else g.rect(x - 12, y, 24, 24);
   g.fill();
   g.fillStyle = colors.panel; g.font = '700 14px Archivo, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
   g.fillText(text, x, y + 12.5);
 }
 function draw() {
-  if (!colors.ink) readColors();
+  if (!colors.solid) readColors();
   { // Waveform
     const [g, w, h] = fit(wave);
     if (song.loaded) {
@@ -1180,12 +1180,12 @@ function draw() {
       bars(g, w, top, bh, v, 4, 2.5);
       if (L) for (const [k, t] of [['A', L.a], ['B', L.b]]) {
         const x = xOf(t, v, w); if (x < -20 || x > w + 20) continue;
-        g.fillStyle = colors.ink; g.fillRect(x - 1, 8, 2, h - 16); tab(g, clamp(x, 16, w - 16), 7, k);
+        g.fillStyle = colors.solid; g.fillRect(x - 1, 8, 2, h - 16); tab(g, clamp(x, 16, w - 16), 7, k);
       }
       const px = xOf(st.pos, v, w);
       if (px >= 0 && px <= w) {
         g.fillStyle = colors.panel; g.fillRect(px - 3, top - 6, 6, h - top - 2);
-        g.fillStyle = colors.ink; g.fillRect(px - 1.25, top - 6, 2.5, h - top - 2);
+        g.fillStyle = colors.solid; g.fillRect(px - 1.25, top - 6, 2.5, h - top - 2);
         g.beginPath(); g.moveTo(px - 7, top - 12); g.lineTo(px + 7, top - 12); g.lineTo(px, top - 2); g.fill();
       }
       g.restore();
@@ -1202,7 +1202,7 @@ function draw() {
         g.fill();
       }
       bars(g, w, 9, h - 18, v, 3, 1.75);
-      g.fillStyle = colors.ink; g.fillRect(xOf(st.pos, v, w) - 1, 4, 2, h - 8);
+      g.fillStyle = colors.solid; g.fillRect(xOf(st.pos, v, w) - 1, 4, 2, h - 8);
     }
   }
   $('clock').innerHTML = song.loaded ? time(st.pos) + ' <span>/ ' + time(song.dur) + '</span>' : '';
