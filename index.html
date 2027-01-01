@@ -122,6 +122,10 @@ button.step { width: 42px; padding: 0; font-size: 19px; font-weight: 600; line-h
 .seg label:has(:focus-visible) { outline: 2px solid var(--ink); outline-offset: 2px; }
 .seg label:has(:disabled) { opacity: .5; cursor: default; color: var(--muted); }
 
+/* Screen setting */
+.screen { display: flex; align-items: center; gap: 8px 14px; }
+.screen .seg { flex: none; order: -1; }
+
 /* Panels */
 .panel { background: var(--panel); box-shadow: var(--raised); border-radius: 26px; padding: 24px; }
 h2 { font-size: 14px; font-weight: 600; color: var(--muted); }
@@ -452,6 +456,17 @@ input[type="range"]:focus-visible { outline-offset: 0; }
       </section>
     </div>
   </main>
+
+  <footer class="screen">
+    <div>
+      <h2 id="awakeLabel">Keep Screen On</h2>
+      <p class="note" id="awakeNote">Your screen stays on while a song is open.</p>
+    </div>
+    <div class="seg" role="radiogroup" aria-labelledby="awakeLabel" aria-describedby="awakeNote">
+      <label><input type="radio" name="awake" value="on" checked>On</label>
+      <label><input type="radio" name="awake" value="off">Off</label>
+    </div>
+  </footer>
 </div>
 
 <dialog id="nameDialog" aria-labelledby="nameTitle">
@@ -525,6 +540,8 @@ input[type="range"]:focus-visible { outline-offset: 0; }
       <li><b>Left</b> and <b>Right</b> play one side of the recording. Many songs have a guitar on one side.</li>
       <li><b>Cut Center</b> turns down the middle, usually vocals and bass.</li>
     </ul>
+    <h3>Keep Screen On</h3>
+    <p>While a song is open, your screen does not turn off by itself, so you can play without touching your device. To save battery, choose <b>Off</b> at the bottom of the page. RiffCrawl remembers your choice.</p>
     <h3>If Something Goes Wrong</h3>
     <ul>
       <li>If a song does not open, convert it to MP3 or WAV and try again.</li>
@@ -568,6 +585,8 @@ input[type="range"]:focus-visible { outline-offset: 0; }
       <li><b>Left</b> と <b>Right</b> は、左右の片方だけを鳴らします。ギターが片側に寄っている曲で役立ちます。</li>
       <li><b>Cut Center</b> は、中央の音（主にボーカルとベース）を小さくします。</li>
     </ul>
+    <h3>画面を消さない（Keep Screen On）</h3>
+    <p>曲を開いている間は、画面が自動で消えません。端末に触らずに練習できます。電池を節約したい時は、ページの一番下で <b>Off</b> を選びます。選んだ設定は、次に開いた時も残ります。</p>
     <h3>うまく動かない時</h3>
     <ul>
       <li>曲が開けない時は、MP3 か WAV に変換してから、もう一度選んでください。</li>
@@ -1245,6 +1264,7 @@ function showPass() {
   }
 }
 function refresh() {
+  keepAwake();
   const on = song.loaded, L = st.loop;
   $('songName').textContent = on ? song.name : 'No Song Yet';
   $('songName').title = on ? song.name : '';
@@ -1428,6 +1448,42 @@ for (const n of ['fullscreenchange', 'webkitfullscreenchange']) document.addEven
   const s = fsOn() ? 'Exit Full Screen' : 'Full Screen';
   $('fullText').textContent = s; $('full').setAttribute('aria-label', s);
 });
+
+/* ---------- Keep Screen On ---------- */
+// The browser drops the lock whenever the page is hidden, so it is asked for again on return.
+const awake = { on: true, lock: null, asking: false, again: false };
+const wantAwake = () => awake.on && song.loaded && document.visibilityState === 'visible';
+async function keepAwake() {
+  if (!navigator.wakeLock) return;
+  if (awake.asking) { awake.again = true; return; }
+  if (!wantAwake()) {
+    const l = awake.lock; awake.lock = null;
+    if (l) l.release().catch(() => {});
+    return;
+  }
+  if (awake.lock) return;
+  awake.asking = true; awake.again = false;
+  try {
+    const l = await navigator.wakeLock.request('screen');
+    if (!l.released) {
+      awake.lock = l;
+      l.addEventListener('release', () => { if (awake.lock === l) awake.lock = null; });
+    }
+  } catch (e) { /* Refused, for example in battery saver. The next Play asks again. */ }
+  awake.asking = false;
+  if (awake.again) keepAwake();
+}
+try { awake.on = localStorage.getItem('earloop-awake') !== 'off'; } catch (e) {}
+document.querySelectorAll('input[name="awake"]').forEach(i => {
+  i.checked = (i.value === 'on') === awake.on;
+  i.addEventListener('change', () => {
+    awake.on = i.value === 'on'; keepAwake();
+    try { localStorage.setItem('earloop-awake', i.value); } catch (e) {}
+  });
+  if (!navigator.wakeLock) { i.disabled = true; i.checked = i.value === 'off'; }
+});
+if (!navigator.wakeLock) $('awakeNote').textContent = 'This browser cannot keep the screen on.';
+document.addEventListener('visibilitychange', keepAwake);
 
 new ResizeObserver(dirty).observe(wave);
 if (document.fonts) document.fonts.ready.then(dirty);

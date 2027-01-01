@@ -66,6 +66,10 @@ Loading a file replaces the loops you have now. RiffCrawl warns you first, and y
 
 These controls do not separate the guitar completely. How much they help depends on how the song was mixed. On a mono recording, only Guitar Boost is available.
 
+### Keep the Screen On
+
+While a song is open, your screen does not turn off by itself, so you can play without touching your device. To save battery, choose **Off** under **Keep Screen On** at the bottom of the page. RiffCrawl remembers your choice.
+
 ## Run It on Your Own Computer
 
 You do not need any programming tools.
@@ -81,11 +85,12 @@ The whole app is that one file, so you can move it anywhere you like. It works w
 - **The song does not open.** The file may be copy-protected or in a format your browser cannot read. Convert it to MP3 or WAV and try again.
 - **There is no sound.** Check the volume of your device and browser tab, then press Pause and Play.
 - **There is no Full Screen button.** Some browsers, such as those on iPhone, do not support it.
+- **The screen still turns off.** Check that **Keep Screen On** at the bottom of the page is set to **On**. Battery saver can block it, and older browsers do not support it.
 - **A very slow speed sounds soft or blurry.** This is normal below about 50%. The pitch is still correct.
 
 ## Privacy
 
-Your songs are never uploaded. They are opened and played inside your browser. The page loads one font from Google Fonts and remembers your saved loops and your Day or Night choice in your browser. Clearing your browser data removes them, so press **Save JSON** to keep a copy.
+Your songs are never uploaded. They are opened and played inside your browser. The page loads one font from Google Fonts and remembers your saved loops, your Day or Night choice and your Keep Screen On choice in your browser. Clearing your browser data removes them, so press **Save JSON** to keep a copy.
 
 ## More Screenshots
 
